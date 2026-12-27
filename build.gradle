@@ -16,6 +16,17 @@ dependencies {
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 }
 
+// Eski Celik Blok dosyalari repoda kalmis olabilir, jar'a girmesin
+sourceSets {
+	main {
+		java { exclude '**/ModBlocks.java' }
+		resources {
+			exclude '**/celik_blok*'
+			exclude 'data/minecraft/**'
+		}
+	}
+}
+
 processResources {
 	inputs.property "version", project.version
 

@@ -3,7 +3,7 @@
   "id": "deprem",
   "version": "${version}",
   "name": "Deprem Modu",
-  "description": "Komutla veya kendiliğinden deprem. Kamera sallanır; Deprem Telefonu ile büyüklük, derinlik ve uzaklığı görürsün.",
+  "description": "Deprem, çöken binalar, tsunami, alarm veren Deprem Telefonu ve Güçlendirme Aleti.",
   "authors": ["Deprem Modu"],
   "license": "MIT",
   "environment": "*",

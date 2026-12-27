@@ -7,6 +7,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Rarity;
 
 import java.util.function.Function;
 
@@ -15,6 +16,10 @@ public final class ModItems {
 			ResourceKey.create(Registries.ITEM, DepremMod.id("telefon"));
 
 	public static final Item TELEFON = register(TELEFON_KEY, TelefonItem::new, new Item.Properties().stacksTo(1));
+
+	public static final Item GUCLENDIRICI = register(
+			ResourceKey.create(Registries.ITEM, DepremMod.id("guclendirici")),
+			GuclendiriciItem::new, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
 
 	private ModItems() {}
 
@@ -26,6 +31,9 @@ public final class ModItems {
 
 	public static void initialize() {
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES)
-				.register(tab -> tab.accept(TELEFON));
+				.register(tab -> {
+					tab.accept(TELEFON);
+					tab.accept(GUCLENDIRICI);
+				});
 	}
 }

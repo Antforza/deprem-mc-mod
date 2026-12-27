@@ -18,6 +18,7 @@ public final class ShakeController {
 	private static int remaining = 0;
 	private static int total = 1;
 	private static float strength = 0f;     // 0..1
+	private static float boost = 1f;        // cok buyuk depremlerde artar
 
 	private static float lastYaw = 0f;      // son tick'te eklenen sapma (derece)
 	private static float lastPitch = 0f;
@@ -30,6 +31,7 @@ public final class ShakeController {
 			return;   // hissedilmeyecek kadar uzak/zayif: sadece telefon haber verir
 		}
 		strength = s;
+		boost = 1f + Math.max(0f, p.magnitude() - 8f) * 0.25f;
 		total = Math.max(1, p.durationTicks());
 		remaining = total;
 	}
@@ -55,16 +57,18 @@ public final class ShakeController {
 			remaining--;
 			double t = 1.0 - (double) remaining / total;          // 0 -> 1
 			double env = envelope(t);
-			double amp = (0.3 + 6.0 * Math.pow(strength, 1.5)) * env;   // derece
+			double amp = (0.8 + 13.0 * Math.pow(strength, 1.4)) * env * boost;   // derece
 
 			lastYaw = (float) ((RNG.nextDouble() * 2.0 - 1.0) * amp);
 			lastPitch = (float) ((RNG.nextDouble() * 2.0 - 1.0) * amp * 0.7);
 
 			// Guclu depremlerde oyuncuyu hafifce yalpalat
-			if (strength > 0.45f && player.onGround()) {
-				double push = (0.01 + 0.05 * strength) * env;
+			if (strength > 0.35f && player.onGround()) {
+				double push = (0.02 + 0.14 * strength) * env * boost;
+				// Cok siddetlide ara sira ziplatir
+				double hop = strength > 0.8f && RNG.nextDouble() < 0.08 ? 0.25 : 0.0;
 				player.setDeltaMovement(player.getDeltaMovement().add(
-						(RNG.nextDouble() * 2.0 - 1.0) * push, 0.0, (RNG.nextDouble() * 2.0 - 1.0) * push));
+						(RNG.nextDouble() * 2.0 - 1.0) * push, hop, (RNG.nextDouble() * 2.0 - 1.0) * push));
 			}
 		}
 

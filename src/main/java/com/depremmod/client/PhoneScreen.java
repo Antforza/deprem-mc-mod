@@ -64,11 +64,13 @@ public class PhoneScreen extends Screen {
 
 		line(g, "SON DEPREM  (" + ago(last.timeMillis()) + ")", x, y, 0xFF9FB3D1);
 		y += 14;
-		line(g, "Büyüklük : " + EarthquakeManager.f1(d.magnitude()), x, y, magColor);
+		line(g, "Şiddet   : " + EarthquakeManager.f1(d.magnitude()), x, y, magColor);
 		y += 12;
 		line(g, "Derinlik : " + EarthquakeManager.f1(d.depthKm()) + " km", x, y, 0xFFFFFFFF);
 		y += 12;
 		line(g, "Uzaklık  : " + EarthquakeManager.f1(d.distanceKm()) + " km (" + d.direction() + ")", x, y, 0xFFFFFFFF);
+		y += 12;
+		line(g, "Süre     : " + (d.durationTicks() / 20) + " sn", x, y, 0xFFFFFFFF);
 		y += 12;
 		line(g, "Hissedilen: " + QuakeMath.feltLabel(d.felt()), x, y, 0xFFFFFFFF);
 		y += 18;
@@ -79,8 +81,8 @@ public class PhoneScreen extends Screen {
 			for (int i = 1; i < all.size() && y < top + panelH - 16; i++) {
 				QuakeHistory.Entry e = all.get(i);
 				DepremStartPayload p = e.data();
-				String s = EarthquakeManager.f1(p.magnitude()) + " | " + EarthquakeManager.f1(p.depthKm())
-						+ " km derin | " + EarthquakeManager.f1(p.distanceKm()) + " km uzak | " + ago(e.timeMillis());
+				String s = "Ş:" + EarthquakeManager.f1(p.magnitude()) + "  D:" + EarthquakeManager.f1(p.depthKm())
+						+ "km  U:" + EarthquakeManager.f1(p.distanceKm()) + "km  " + (p.durationTicks() / 20) + "sn";
 				line(g, s, x, y, colorFor(p.magnitude()));
 				y += 11;
 			}

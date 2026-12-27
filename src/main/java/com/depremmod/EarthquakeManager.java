@@ -8,6 +8,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.level.Level;
 
@@ -23,7 +24,7 @@ public final class EarthquakeManager {
 
 	private EarthquakeManager() {}
 
-	public record Result(double magnitude, double depthKm, double distanceKm, int playersAffected) {}
+	public record Result(double magnitude, double depthKm, double distanceKm, int seconds) {}
 
 	// ---------------------------------------------------------------- zamanlayici
 
@@ -58,13 +59,16 @@ public final class EarthquakeManager {
 
 	// ---------------------------------------------------------------- rastgele deprem
 
-	/** %45 kucuk, %35 orta, %15 guclu, %5 buyuk. */
+	/** Yuzdeler /deprem yuzde ile ayarlanir. */
 	public static double randomMagnitude() {
-		double r = RNG.nextDouble();
-		if (r < 0.45) return 2.0 + RNG.nextDouble() * 1.9;   // 2.0 - 3.9
-		if (r < 0.80) return 4.0 + RNG.nextDouble() * 1.4;   // 4.0 - 5.4
-		if (r < 0.95) return 5.5 + RNG.nextDouble() * 1.4;   // 5.5 - 6.9
-		return 7.0 + RNG.nextDouble() * 1.5;                  // 7.0 - 8.5
+		int total = DepremConfig.hafif + DepremConfig.orta + DepremConfig.guclu + DepremConfig.buyuk;
+		int r = RNG.nextInt(Math.max(1, total));
+		if (r < DepremConfig.hafif) return 2.0 + RNG.nextDouble() * 1.9;
+		r -= DepremConfig.hafif;
+		if (r < DepremConfig.orta) return 4.0 + RNG.nextDouble() * 1.4;
+		r -= DepremConfig.orta;
+		if (r < DepremConfig.guclu) return 5.5 + RNG.nextDouble() * 1.4;
+		return 7.0 + RNG.nextDouble() * 3.0;
 	}
 
 	public static double randomDepth() {
@@ -78,9 +82,9 @@ public final class EarthquakeManager {
 		double min;
 		double max;
 		if (magnitude < 4.0) { min = 3; max = 30; }
-		else if (magnitude < 5.5) { min = 8; max = 70; }
-		else if (magnitude < 7.0) { min = 15; max = 140; }
-		else { min = 30; max = 300; }
+		else if (magnitude < 5.5) { min = 8; max = 50; }
+		else if (magnitude < 7.0) { min = 10; max = 60; }
+		else { min = 10; max = 80; }
 		return min + RNG.nextDouble() * (max - min);
 	}
 
@@ -91,7 +95,7 @@ public final class EarthquakeManager {
 			return null;
 		}
 		double mag = randomMagnitude();
-		return trigger(server, ref, mag, randomDepth(), randomDistanceFor(mag));
+		return trigger(server, ref, mag, randomDepth(), randomDistanceFor(mag), -1);
 	}
 
 	/** Verilen oyuncudan bagimsiz, herhangi bir Overworld oyuncusu (rastgele). */
@@ -115,13 +119,14 @@ public final class EarthquakeManager {
 	 * Her oyuncu kendi mesafesine gore etkilenir.
 	 */
 	public static Result trigger(MinecraftServer server, ServerPlayer reference,
-								 double magnitude, double depthKm, double distanceKm) {
+								 double magnitude, double depthKm, double distanceKm, int durationTicks) {
 		double angle = RNG.nextDouble() * Math.PI * 2.0;
 		double epiX = reference.getX() + Math.cos(angle) * distanceKm * 1000.0;
 		double epiZ = reference.getZ() + Math.sin(angle) * distanceKm * 1000.0;
 
 		Yikim.clear();
-		int affected = 0;
+		Tsunami.clear();
+		int duration = durationTicks > 0 ? durationTicks : QuakeMath.durationTicks(magnitude);
 		for (ServerPlayer p : PlayerLookup.all(server)) {
 			if (!p.level().dimension().equals(Level.OVERWORLD)) {
 				continue;   // Nether / End'de deprem hissedilmez
@@ -133,20 +138,24 @@ public final class EarthquakeManager {
 
 			DepremStartPayload payload = new DepremStartPayload(
 					(float) magnitude, (float) depthKm, (float) d, (float) felt,
-					QuakeMath.durationTicks(magnitude), QuakeMath.direction(dx, dz));
+					duration, QuakeMath.direction(dx, dz));
 
 			ServerPlayNetworking.send(p, payload);
 			if (hasPhone(p)) {
 				notifyPhone(p, payload);
 			}
 			Yikim.add((ServerLevel) p.level(), p.blockPosition(), felt, payload.durationTicks());
-			affected++;
 		}
-		return new Result(magnitude, depthKm, distanceKm, affected);
+		if (DepremConfig.tsunami && magnitude >= 7.0 && reference.level().dimension().equals(Level.OVERWORLD)) {
+			Tsunami.start((ServerLevel) reference.level(), reference.blockPosition(), Math.cos(angle), Math.sin(angle),
+					Tsunami.heightFor(magnitude), duration / 2 + 200);
+		}
+		return new Result(magnitude, depthKm, distanceKm, duration / 20);
 	}
 
 	public static void stop(MinecraftServer server) {
 		Yikim.clear();
+		Tsunami.clear();
 		for (ServerPlayer p : PlayerLookup.all(server)) {
 			ServerPlayNetworking.send(p, DepremStopPayload.INSTANCE);
 		}
@@ -164,14 +173,11 @@ public final class EarthquakeManager {
 		return false;
 	}
 
+	/** Telefon alarm calar. Siddet bilerek yazilmaz. */
 	private static void notifyPhone(ServerPlayer p, DepremStartPayload d) {
-		p.sendSystemMessage(Component.literal(
-				"[Deprem Telefonu] DEPREM! Büyüklük: " + f1(d.magnitude())
-						+ " | Derinlik: " + f1(d.depthKm()) + " km"
-						+ " | Uzaklık: " + f1(d.distanceKm()) + " km (" + d.direction() + ")"));
-		p.sendSystemMessage(Component.literal(
-				"[Deprem Telefonu] Sizde hissedilen: " + QuakeMath.feltLabel(d.felt())
-						+ " — ayrıntı için telefonu elinize alıp sağ tıklayın."));
+		p.sendSystemMessage(Component.literal("[Deprem Telefonu] DEPREMMM! Ada, deprem oluyor! ("
+				+ (d.durationTicks() / 20) + " saniye)"));
+		((ServerLevel) p.level()).playSound(null, p.blockPosition(), ModSounds.ALARM, SoundSource.PLAYERS, 1.0F, 1.0F);
 	}
 
 	public static String f1(double v) {

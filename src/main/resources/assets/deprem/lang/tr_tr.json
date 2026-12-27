@@ -1,4 +1,5 @@
 {
   "item.deprem.telefon": "Deprem Telefonu",
-  "block.deprem.celik_blok": "Çelik Blok"
+  "item.deprem.guclendirici": "Güçlendirme Aleti",
+  "subtitles.deprem.alarm": "Deprem alarmı"
 }

@@ -1,4 +1,5 @@
 {
   "item.deprem.telefon": "Earthquake Phone",
-  "block.deprem.celik_blok": "Steel Block"
+  "item.deprem.guclendirici": "Reinforcement Tool",
+  "subtitles.deprem.alarm": "Earthquake alarm"
 }
