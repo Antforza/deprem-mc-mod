@@ -53,6 +53,10 @@ public final class DepremCommand {
 						.then(Commands.literal("ac").executes(ctx -> setAuto(ctx, true)))
 						.then(Commands.literal("kapat").executes(ctx -> setAuto(ctx, false))))
 
+				.then(Commands.literal("yikim")
+						.then(Commands.literal("ac").executes(ctx -> setCollapse(ctx, true)))
+						.then(Commands.literal("kapat").executes(ctx -> setCollapse(ctx, false))))
+
 				.then(Commands.literal("aralik")
 						.then(Commands.argument("min", IntegerArgumentType.integer(1, 600))
 								.then(Commands.argument("max", IntegerArgumentType.integer(1, 600))
@@ -111,6 +115,18 @@ public final class DepremCommand {
 		return 1;
 	}
 
+	private static int setCollapse(CommandContext<CommandSourceStack> ctx, boolean on) {
+		DepremConfig.yikim = on;
+		DepremConfig.save();
+		if (!on) {
+			Yikim.clear();
+		}
+		ctx.getSource().sendSuccess(() -> Component.literal(on
+				? "Yıkım AÇIK: güçlü depremde yapılar yıkılır. Çelik blok çevresini korur."
+				: "Yıkım KAPALI."), true);
+		return 1;
+	}
+
 	private static int setInterval(CommandContext<CommandSourceStack> ctx) {
 		int a = IntegerArgumentType.getInteger(ctx, "min");
 		int b = IntegerArgumentType.getInteger(ctx, "max");
@@ -126,6 +142,7 @@ public final class DepremCommand {
 	private static int status(CommandContext<CommandSourceStack> ctx) {
 		ctx.getSource().sendSuccess(() -> Component.literal("Otomatik deprem: "
 				+ (DepremConfig.autoEnabled ? "açık" : "kapalı")
+				+ " | yıkım: " + (DepremConfig.yikim ? "açık" : "kapalı")
 				+ " | aralık: " + DepremConfig.minMinutes + "-" + DepremConfig.maxMinutes + " dk"), false);
 		return 1;
 	}

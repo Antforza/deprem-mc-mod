@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.level.Level;
@@ -119,6 +120,7 @@ public final class EarthquakeManager {
 		double epiX = reference.getX() + Math.cos(angle) * distanceKm * 1000.0;
 		double epiZ = reference.getZ() + Math.sin(angle) * distanceKm * 1000.0;
 
+		Yikim.clear();
 		int affected = 0;
 		for (ServerPlayer p : PlayerLookup.all(server)) {
 			if (!p.level().dimension().equals(Level.OVERWORLD)) {
@@ -137,12 +139,14 @@ public final class EarthquakeManager {
 			if (hasPhone(p)) {
 				notifyPhone(p, payload);
 			}
+			Yikim.add((ServerLevel) p.level(), p.blockPosition(), felt, payload.durationTicks());
 			affected++;
 		}
 		return new Result(magnitude, depthKm, distanceKm, affected);
 	}
 
 	public static void stop(MinecraftServer server) {
+		Yikim.clear();
 		for (ServerPlayer p : PlayerLookup.all(server)) {
 			ServerPlayNetworking.send(p, DepremStopPayload.INSTANCE);
 		}

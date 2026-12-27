@@ -18,6 +18,9 @@ public final class DepremConfig {
 	public static int minMinutes = 10;
 	public static int maxMinutes = 30;
 
+	/** Guclu depremlerde yapilar yikilsin mi? Varsayilan kapali. */
+	public static boolean yikim = false;
+
 	private DepremConfig() {}
 
 	private static Path path() {
@@ -34,6 +37,7 @@ public final class DepremConfig {
 		try (Reader r = Files.newBufferedReader(p, StandardCharsets.UTF_8)) {
 			props.load(r);
 			autoEnabled = Boolean.parseBoolean(props.getProperty("otomatik", "true"));
+			yikim = Boolean.parseBoolean(props.getProperty("yikim", "false"));
 			minMinutes = parse(props.getProperty("min_dakika"), 10);
 			maxMinutes = parse(props.getProperty("max_dakika"), 30);
 			if (maxMinutes < minMinutes) {
@@ -47,6 +51,7 @@ public final class DepremConfig {
 	public static void save() {
 		Properties props = new Properties();
 		props.setProperty("otomatik", Boolean.toString(autoEnabled));
+		props.setProperty("yikim", Boolean.toString(yikim));
 		props.setProperty("min_dakika", Integer.toString(minMinutes));
 		props.setProperty("max_dakika", Integer.toString(maxMinutes));
 		try (Writer w = Files.newBufferedWriter(path(), StandardCharsets.UTF_8)) {

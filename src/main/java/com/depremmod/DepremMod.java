@@ -4,6 +4,7 @@ import com.depremmod.net.DepremStartPayload;
 import com.depremmod.net.DepremStopPayload;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.minecraft.resources.Identifier;
@@ -22,6 +23,11 @@ public class DepremMod implements ModInitializer {
 	public void onInitialize() {
 		DepremConfig.load();
 		ModItems.initialize();
+		ModBlocks.initialize();
+
+		// Yikim sistemi
+		ServerTickEvents.END_SERVER_TICK.register(Yikim::tick);
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> Yikim.clear());
 
 		// Sunucu -> istemci paketleri (hem sunucuda hem istemcide kayitli olmali)
 		PayloadTypeRegistry.clientboundPlay().register(DepremStartPayload.TYPE, DepremStartPayload.CODEC);
