@@ -1,6 +1,5 @@
 {
   "alarm": {
-    "subtitle": "subtitles.deprem.alarm",
     "sounds": [
       "deprem:alarm"
     ]

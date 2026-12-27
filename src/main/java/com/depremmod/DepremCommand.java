@@ -109,15 +109,14 @@ public final class DepremCommand {
 
 		EarthquakeManager.Result r = EarthquakeManager.trigger(server, ref, magnitude, depthKm, distKm,
 				seconds > 0 ? seconds * 20 : -1);
-		return reply(ctx, "Deprem başladı | Şiddet: " + EarthquakeManager.f1(r.magnitude())
+		return reply(ctx, "Şiddet: " + EarthquakeManager.f1(r.magnitude())
 				+ " | Derinlik: " + EarthquakeManager.f1(r.depthKm()) + " km"
-				+ " | Uzaklık: " + EarthquakeManager.f1(r.distanceKm()) + " km"
-				+ " | Süre: " + r.seconds() + " sn");
+				+ " | Uzaklık: " + EarthquakeManager.f1(r.distanceKm()) + " km");
 	}
 
 	private static int stop(CommandContext<CommandSourceStack> ctx) {
 		EarthquakeManager.stop(ctx.getSource().getServer());
-		return reply(ctx, "Deprem durduruldu.");
+		return reply(ctx, "Durduruldu.");
 	}
 
 	private static int random(CommandContext<CommandSourceStack> ctx) {
@@ -126,7 +125,7 @@ public final class DepremCommand {
 			ctx.getSource().sendFailure(Component.literal("Overworld'de oyuncu yok."));
 			return 0;
 		}
-		return reply(ctx, "Rastgele deprem başladı (" + r.seconds() + " sn).");
+		return 1;
 	}
 
 	private static int setAuto(CommandContext<CommandSourceStack> ctx, boolean on) {

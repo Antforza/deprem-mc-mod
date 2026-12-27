@@ -7,7 +7,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -67,11 +66,10 @@ public final class Tsunami {
 		ticks = 0;
 		front = DISTANCE;
 
-		String warning = "[Deprem Telefonu] TSUNAMİ UYARISI! " + QuakeMath.direction(fromX * 1000.0, fromZ * 1000.0)
+		String warning = "TSUNAMİ UYARISI! " + QuakeMath.direction(fromX * 1000.0, fromZ * 1000.0)
 				+ " yönünden dalga geliyor, yükseğe çık! (" + (delayTicks / 20) + " saniye)";
 		for (ServerPlayer p : world.players()) {
 			p.sendSystemMessage(Component.literal(warning));
-			world.playSound(null, p.blockPosition(), ModSounds.ALARM, SoundSource.PLAYERS, 1.0F, 1.3F);
 		}
 	}
 

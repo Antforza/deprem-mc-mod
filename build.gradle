@@ -19,7 +19,7 @@ dependencies {
 // Eski Celik Blok dosyalari repoda kalmis olabilir, jar'a girmesin
 sourceSets {
 	main {
-		java { exclude '**/ModBlocks.java' }
+		java { exclude '**/ModBlocks.java', '**/AlarmHud.java' }
 		resources {
 			exclude '**/celik_blok*'
 			exclude 'data/minecraft/**'

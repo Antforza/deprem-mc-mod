@@ -4,6 +4,7 @@ import com.depremmod.net.DepremStartPayload;
 import com.depremmod.net.DepremStopPayload;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -40,6 +41,7 @@ public final class EarthquakeManager {
 	}
 
 	public static void tick(MinecraftServer server) {
+		tickQuake(server);
 		if (!DepremConfig.autoEnabled) {
 			ticksUntilNext = -1;
 			return;
@@ -114,19 +116,56 @@ public final class EarthquakeManager {
 
 	// ---------------------------------------------------------------- baslat / durdur
 
+	/** Telefon alarmi ile sallanti arasindaki sure (8 sn). */
+	private static final int WARNING_TICKS = 160;
+
+	private static Runnable pending;   // alarm caldi, sallanti bekliyor
+	private static int warnTicks;
+	private static int running;        // sallantinin toplam tick'i, 0 = yok
+	private static int elapsed;
+
 	/**
 	 * Depremi baslatir. Merkez ussu, "reference" oyuncudan rastgele bir yonde distanceKm uzakliktadir.
-	 * Her oyuncu kendi mesafesine gore etkilenir.
+	 * Telefonu olan varsa once telefon bagirir, sallanti 8 saniye sonra gelir.
 	 */
 	public static Result trigger(MinecraftServer server, ServerPlayer reference,
 								 double magnitude, double depthKm, double distanceKm, int durationTicks) {
 		double angle = RNG.nextDouble() * Math.PI * 2.0;
 		double epiX = reference.getX() + Math.cos(angle) * distanceKm * 1000.0;
 		double epiZ = reference.getZ() + Math.sin(angle) * distanceKm * 1000.0;
+		ServerLevel refLevel = (ServerLevel) reference.level();
+		BlockPos refPos = reference.blockPosition();
+		int duration = durationTicks > 0 ? durationTicks : QuakeMath.durationTicks(magnitude);
 
+		// Onceki deprem varsa sessizce kapat
+		pending = null;
 		Yikim.clear();
 		Tsunami.clear();
-		int duration = durationTicks > 0 ? durationTicks : QuakeMath.durationTicks(magnitude);
+		finish(server, false);
+
+		boolean phone = false;
+		for (ServerPlayer p : PlayerLookup.all(server)) {
+			if (p.level().dimension().equals(Level.OVERWORLD) && hasPhone(p)) {
+				((ServerLevel) p.level()).playSound(null, p.blockPosition(), ModSounds.ALARM,
+						SoundSource.PLAYERS, 1.0F, 1.0F);
+				phone = true;
+			}
+		}
+
+		Runnable quake = () -> begin(server, refLevel, refPos, epiX, epiZ, angle, magnitude, depthKm, duration);
+		if (phone) {
+			pending = quake;
+			warnTicks = WARNING_TICKS;
+		} else {
+			quake.run();
+		}
+		return new Result(magnitude, depthKm, distanceKm, duration / 20);
+	}
+
+	private static void begin(MinecraftServer server, ServerLevel refLevel, BlockPos refPos, double epiX, double epiZ,
+							  double angle, double magnitude, double depthKm, int duration) {
+		running = duration;
+		elapsed = 0;
 		for (ServerPlayer p : PlayerLookup.all(server)) {
 			if (!p.level().dimension().equals(Level.OVERWORLD)) {
 				continue;   // Nether / End'de deprem hissedilmez
@@ -136,29 +175,56 @@ public final class EarthquakeManager {
 			double d = Math.sqrt(dx * dx + dz * dz) / 1000.0;
 			double felt = QuakeMath.feltIntensity(magnitude, d, depthKm);
 
-			DepremStartPayload payload = new DepremStartPayload(
+			ServerPlayNetworking.send(p, new DepremStartPayload(
 					(float) magnitude, (float) depthKm, (float) d, (float) felt,
-					duration, QuakeMath.direction(dx, dz));
-
-			ServerPlayNetworking.send(p, payload);
-			if (hasPhone(p)) {
-				notifyPhone(p, payload);
-			}
-			Yikim.add((ServerLevel) p.level(), p.blockPosition(), felt, payload.durationTicks());
+					duration, QuakeMath.direction(dx, dz)));
+			Yikim.add((ServerLevel) p.level(), p.blockPosition(), felt, duration);
 		}
-		if (DepremConfig.tsunami && magnitude >= 7.0 && reference.level().dimension().equals(Level.OVERWORLD)) {
-			Tsunami.start((ServerLevel) reference.level(), reference.blockPosition(), Math.cos(angle), Math.sin(angle),
+		if (DepremConfig.tsunami && magnitude >= 7.0 && refLevel.dimension().equals(Level.OVERWORLD)) {
+			Tsunami.start(refLevel, refPos, Math.cos(angle), Math.sin(angle),
 					Tsunami.heightFor(magnitude), duration / 2 + 200);
 		}
-		return new Result(magnitude, depthKm, distanceKm, duration / 20);
+	}
+
+	private static void tickQuake(MinecraftServer server) {
+		if (pending != null) {
+			if (--warnTicks <= 0) {
+				Runnable quake = pending;
+				pending = null;
+				quake.run();
+			}
+		} else if (running > 0 && ++elapsed >= running) {
+			finish(server, true);
+		}
+	}
+
+	/** Sallanti biter; istenirse ne kadar surdugu yazilir. */
+	private static void finish(MinecraftServer server, boolean announce) {
+		if (running <= 0) {
+			return;
+		}
+		int seconds = Math.round(elapsed / 20.0F);
+		running = 0;
+		for (ServerPlayer p : PlayerLookup.all(server)) {
+			ServerPlayNetworking.send(p, new DepremStopPayload(seconds));
+			if (announce && p.level().dimension().equals(Level.OVERWORLD)) {
+				p.sendSystemMessage(Component.literal("Sallantı süresi: " + seconds + " sn"));
+			}
+		}
 	}
 
 	public static void stop(MinecraftServer server) {
+		pending = null;
 		Yikim.clear();
 		Tsunami.clear();
-		for (ServerPlayer p : PlayerLookup.all(server)) {
-			ServerPlayNetworking.send(p, DepremStopPayload.INSTANCE);
-		}
+		finish(server, true);
+	}
+
+	/** Dunya kapaninca. */
+	public static void reset() {
+		pending = null;
+		running = 0;
+		ticksUntilNext = -1;
 	}
 
 	// ---------------------------------------------------------------- telefon
@@ -171,13 +237,6 @@ public final class EarthquakeManager {
 			}
 		}
 		return false;
-	}
-
-	/** Telefon alarm calar. Siddet bilerek yazilmaz. */
-	private static void notifyPhone(ServerPlayer p, DepremStartPayload d) {
-		p.sendSystemMessage(Component.literal("[Deprem Telefonu] DEPREMMM! Ada, deprem oluyor! ("
-				+ (d.durationTicks() / 20) + " saniye)"));
-		((ServerLevel) p.level()).playSound(null, p.blockPosition(), ModSounds.ALARM, SoundSource.PLAYERS, 1.0F, 1.0F);
 	}
 
 	public static String f1(double v) {

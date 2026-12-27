@@ -70,7 +70,7 @@ public class PhoneScreen extends Screen {
 		y += 12;
 		line(g, "Uzaklık  : " + EarthquakeManager.f1(d.distanceKm()) + " km (" + d.direction() + ")", x, y, 0xFFFFFFFF);
 		y += 12;
-		line(g, "Süre     : " + (d.durationTicks() / 20) + " sn", x, y, 0xFFFFFFFF);
+		line(g, "Süre     : " + (last.seconds() >= 0 ? last.seconds() + " sn" : "bitince yazılacak"), x, y, 0xFFFFFFFF);
 		y += 12;
 		line(g, "Hissedilen: " + QuakeMath.feltLabel(d.felt()), x, y, 0xFFFFFFFF);
 		y += 18;
@@ -82,7 +82,7 @@ public class PhoneScreen extends Screen {
 				QuakeHistory.Entry e = all.get(i);
 				DepremStartPayload p = e.data();
 				String s = "Ş:" + EarthquakeManager.f1(p.magnitude()) + "  D:" + EarthquakeManager.f1(p.depthKm())
-						+ "km  U:" + EarthquakeManager.f1(p.distanceKm()) + "km  " + (p.durationTicks() / 20) + "sn";
+						+ "km  U:" + EarthquakeManager.f1(p.distanceKm()) + "km" + (e.seconds() >= 0 ? "  " + e.seconds() + "sn" : "");
 				line(g, s, x, y, colorFor(p.magnitude()));
 				y += 11;
 			}

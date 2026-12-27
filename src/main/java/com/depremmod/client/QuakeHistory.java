@@ -7,7 +7,8 @@ import java.util.List;
 
 /** Telefon uygulamasinda gosterilen son depremler (oyun acik kaldigi surece). */
 public final class QuakeHistory {
-	public record Entry(DepremStartPayload data, long timeMillis) {}
+	/** seconds: sallanti bitince dolar, o ana kadar -1. */
+	public record Entry(DepremStartPayload data, long timeMillis, int seconds) {}
 
 	private static final int MAX = 8;
 	private static final List<Entry> ENTRIES = new ArrayList<>();
@@ -15,9 +16,16 @@ public final class QuakeHistory {
 	private QuakeHistory() {}
 
 	public static void add(DepremStartPayload payload) {
-		ENTRIES.add(0, new Entry(payload, System.currentTimeMillis()));
+		ENTRIES.add(0, new Entry(payload, System.currentTimeMillis(), -1));
 		while (ENTRIES.size() > MAX) {
 			ENTRIES.remove(ENTRIES.size() - 1);
+		}
+	}
+
+	public static void end(int seconds) {
+		if (!ENTRIES.isEmpty() && ENTRIES.get(0).seconds() < 0) {
+			Entry e = ENTRIES.get(0);
+			ENTRIES.set(0, new Entry(e.data(), e.timeMillis(), seconds));
 		}
 	}
 

@@ -37,7 +37,10 @@ public class DepremMod implements ModInitializer {
 			Tsunami.clear();
 			Yikim.clear();
 		});
-		ServerLifecycleEvents.SERVER_STOPPED.register(server -> Guclu.clearCache());
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+			Guclu.clearCache();
+			EarthquakeManager.reset();
+		});
 		PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
 			if (level instanceof ServerLevel server) {
 				Guclu.remove(server, pos);
