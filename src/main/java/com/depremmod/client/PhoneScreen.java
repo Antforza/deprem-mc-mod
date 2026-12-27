@@ -64,16 +64,23 @@ public class PhoneScreen extends Screen {
 
 		line(g, "SON DEPREM  (" + ago(last.timeMillis()) + ")", x, y, 0xFF9FB3D1);
 		y += 14;
-		line(g, "Şiddet   : " + EarthquakeManager.f1(d.magnitude()), x, y, magColor);
-		y += 12;
-		line(g, "Derinlik : " + EarthquakeManager.f1(d.depthKm()) + " km", x, y, 0xFFFFFFFF);
-		y += 12;
-		line(g, "Uzaklık  : " + EarthquakeManager.f1(d.distanceKm()) + " km (" + d.direction() + ")", x, y, 0xFFFFFFFF);
-		y += 12;
-		line(g, "Süre     : " + (last.seconds() >= 0 ? last.seconds() + " sn" : "bitince yazılacak"), x, y, 0xFFFFFFFF);
-		y += 12;
-		line(g, "Hissedilen: " + QuakeMath.feltLabel(d.felt()), x, y, 0xFFFFFFFF);
-		y += 18;
+		if (last.seconds() < 0) {
+			line(g, "Ölçülüyor...", x, y, 0xFFFFFF55);
+			y += 12;
+			line(g, "Bilgiler sallantı bitince yazılacak.", x, y, 0xFF9FB3D1);
+			y += 18;
+		} else {
+			line(g, "Şiddet   : " + EarthquakeManager.f1(d.magnitude()), x, y, magColor);
+			y += 12;
+			line(g, "Derinlik : " + EarthquakeManager.f1(d.depthKm()) + " km", x, y, 0xFFFFFFFF);
+			y += 12;
+			line(g, "Uzaklık  : " + EarthquakeManager.f1(d.distanceKm()) + " km (" + d.direction() + ")", x, y, 0xFFFFFFFF);
+			y += 12;
+			line(g, "Süre     : " + last.seconds() + " sn", x, y, 0xFFFFFFFF);
+			y += 12;
+			line(g, "Hissedilen: " + QuakeMath.feltLabel(d.felt()), x, y, 0xFFFFFFFF);
+			y += 18;
+		}
 
 		if (all.size() > 1) {
 			line(g, "ÖNCEKİ DEPREMLER", x, y, 0xFF9FB3D1);

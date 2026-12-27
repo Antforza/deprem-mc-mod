@@ -182,7 +182,7 @@ public final class EarthquakeManager {
 		}
 		if (DepremConfig.tsunami && magnitude >= 7.0 && refLevel.dimension().equals(Level.OVERWORLD)) {
 			Tsunami.start(refLevel, refPos, Math.cos(angle), Math.sin(angle),
-					Tsunami.heightFor(magnitude), duration / 2 + 200);
+					Tsunami.heightFor(magnitude), duration, Tsunami.arrivalSeconds());
 		}
 	}
 

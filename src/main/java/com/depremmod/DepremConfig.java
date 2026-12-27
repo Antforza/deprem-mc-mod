@@ -21,6 +21,8 @@ public final class DepremConfig {
 	public static boolean yikim = false;
 	/** 7 ve ustu depremlerde tsunami gelsin mi? */
 	public static boolean tsunami = true;
+	/** Sallanti bitince dalga kac saniyede gelsin (1-5). 0 = her seferinde rastgele. */
+	public static int tsunamiSure = 0;
 	/** Otomatik depremlerde yuzdeler (toplam 100). */
 	public static int hafif = 45;
 	public static int orta = 35;
@@ -45,6 +47,7 @@ public final class DepremConfig {
 			autoEnabled = Boolean.parseBoolean(props.getProperty("otomatik", "true"));
 			yikim = Boolean.parseBoolean(props.getProperty("yikim", "false"));
 			tsunami = Boolean.parseBoolean(props.getProperty("tsunami", "true"));
+			tsunamiSure = Math.min(5, parse(props.getProperty("tsunami_sure"), 0));
 			minMinutes = Math.max(1, parse(props.getProperty("min_dakika"), 10));
 			maxMinutes = Math.max(minMinutes, parse(props.getProperty("max_dakika"), 30));
 			hafif = parse(props.getProperty("yuzde_hafif"), 45);
@@ -61,6 +64,7 @@ public final class DepremConfig {
 		props.setProperty("otomatik", Boolean.toString(autoEnabled));
 		props.setProperty("yikim", Boolean.toString(yikim));
 		props.setProperty("tsunami", Boolean.toString(tsunami));
+		props.setProperty("tsunami_sure", Integer.toString(tsunamiSure));
 		props.setProperty("min_dakika", Integer.toString(minMinutes));
 		props.setProperty("max_dakika", Integer.toString(maxMinutes));
 		props.setProperty("yuzde_hafif", Integer.toString(hafif));

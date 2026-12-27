@@ -61,6 +61,10 @@ public final class DepremCommand {
 				.then(Commands.literal("tsunami")
 						.then(Commands.literal("ac").executes(ctx -> setTsunami(ctx, true)))
 						.then(Commands.literal("kapat").executes(ctx -> setTsunami(ctx, false)))
+						.then(Commands.literal("sure")
+								.then(Commands.argument("saniye", IntegerArgumentType.integer(1, 5))
+										.executes(ctx -> setTsunamiTime(ctx, IntegerArgumentType.getInteger(ctx, "saniye"))))
+								.then(Commands.literal("rastgele").executes(ctx -> setTsunamiTime(ctx, 0))))
 						.then(Commands.argument("yukseklik", IntegerArgumentType.integer(2, 20))
 								.executes(DepremCommand::testTsunami)))
 
@@ -157,6 +161,16 @@ public final class DepremCommand {
 		return reply(ctx, on ? "Tsunami AÇIK (7 ve üstü depremlerde)." : "Tsunami KAPALI.");
 	}
 
+	private static int setTsunamiTime(CommandContext<CommandSourceStack> ctx, int seconds) {
+		DepremConfig.tsunamiSure = seconds;
+		DepremConfig.save();
+		return reply(ctx, "Tsunami sallantı bitince " + tsunamiTimeText() + " sonra gelecek.");
+	}
+
+	private static String tsunamiTimeText() {
+		return DepremConfig.tsunamiSure > 0 ? DepremConfig.tsunamiSure + " sn" : "1-5 sn (rastgele)";
+	}
+
 	private static int testTsunami(CommandContext<CommandSourceStack> ctx) {
 		ServerPlayer ref = reference(ctx.getSource());
 		if (ref == null) {
@@ -164,9 +178,10 @@ public final class DepremCommand {
 			return 0;
 		}
 		double angle = RNG.nextDouble() * Math.PI * 2.0;
+		int seconds = Tsunami.arrivalSeconds();
 		Tsunami.start((ServerLevel) ref.level(), ref.blockPosition(), Math.cos(angle), Math.sin(angle),
-				IntegerArgumentType.getInteger(ctx, "yukseklik"), 200);
-		return reply(ctx, "Tsunami 10 saniye sonra geliyor.");
+				IntegerArgumentType.getInteger(ctx, "yukseklik"), 20, seconds);
+		return reply(ctx, "Tsunami " + seconds + " saniyede geliyor.");
 	}
 
 	private static int setInterval(CommandContext<CommandSourceStack> ctx) {
@@ -206,7 +221,7 @@ public final class DepremCommand {
 		return reply(ctx, "Otomatik: " + (DepremConfig.autoEnabled ? "açık" : "kapalı")
 				+ " (" + DepremConfig.minMinutes + "-" + DepremConfig.maxMinutes + " dk)"
 				+ " | Yıkım: " + (DepremConfig.yikim ? "açık" : "kapalı")
-				+ " | Tsunami: " + (DepremConfig.tsunami ? "açık" : "kapalı")
+				+ " | Tsunami: " + (DepremConfig.tsunami ? "açık, " + tsunamiTimeText() : "kapalı")
 				+ " | " + percentText());
 	}
 }

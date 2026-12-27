@@ -44,8 +44,16 @@ public final class Tsunami {
 		return Math.max(3, Math.min(16, (int) Math.round((magnitude - 6.0) * 3.0)));
 	}
 
-	/** dirX/dirZ: oyuncudan dalganin geldigi yone. */
-	public static void start(ServerLevel world, BlockPos around, double dirX, double dirZ, int waveHeight, int delayTicks) {
+	/** Ayarlanan sure, ayarlanmadiysa 1-5 saniye arasi rastgele. */
+	public static int arrivalSeconds() {
+		return DepremConfig.tsunamiSure > 0 ? DepremConfig.tsunamiSure : 1 + (int) (Math.random() * 5.0);
+	}
+
+	/**
+	 * dirX/dirZ: oyuncudan dalganin geldigi yone. Dalga delayTicks sonra ortaya cikar
+	 * ve arrivalSeconds saniyede oyuncunun oldugu yere varir.
+	 */
+	public static void start(ServerLevel world, BlockPos around, double dirX, double dirZ, int waveHeight, int delayTicks, int arrivalSeconds) {
 		clear();
 		// Oyuncu derin bir magaradaysa dalga olmaz
 		int surface = world.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, around.getX(), around.getZ());
@@ -64,10 +72,10 @@ public final class Tsunami {
 		height = waveHeight;
 		delay = delayTicks;
 		ticks = 0;
-		front = DISTANCE;
+		front = arrivalSeconds * 10;   // dalga saniyede 10 blok gider
 
 		String warning = "TSUNAMİ UYARISI! " + QuakeMath.direction(fromX * 1000.0, fromZ * 1000.0)
-				+ " yönünden dalga geliyor, yükseğe çık! (" + (delayTicks / 20) + " saniye)";
+				+ " yönünden dalga gelecek, yükseğe çık!";
 		for (ServerPlayer p : world.players()) {
 			p.sendSystemMessage(Component.literal(warning));
 		}
