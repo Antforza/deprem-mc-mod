@@ -41,7 +41,9 @@ public final class Tsunami {
 	private Tsunami() {}
 
 	public static int heightFor(double magnitude) {
-		return Math.max(3, Math.min(16, (int) Math.round((magnitude - 6.0) * 3.0)));
+		double mag = (DepremConfig.tsunamiBoyut >= 7 && DepremConfig.tsunamiBoyut <= 12)
+				? DepremConfig.tsunamiBoyut : magnitude;
+		return Math.max(3, Math.min(20, (int) Math.round((mag - 6.0) * 3.0)));
 	}
 
 	/** Ayarlanan sure, ayarlanmadiysa 1-5 saniye arasi rastgele. */

@@ -121,6 +121,9 @@ public final class EarthquakeManager {
 
 	private static Runnable pending;   // alarm caldi, sallanti bekliyor
 	private static int warnTicks;
+	private static int warnRepeatLeft;
+	private static int warnRepeatTimer;
+	private static int warnRepeatInterval;
 	private static int running;        // sallantinin toplam tick'i, 0 = yok
 	private static int elapsed;
 
@@ -146,16 +149,20 @@ public final class EarthquakeManager {
 		boolean phone = false;
 		for (ServerPlayer p : PlayerLookup.all(server)) {
 			if (p.level().dimension().equals(Level.OVERWORLD) && hasPhone(p)) {
-				((ServerLevel) p.level()).playSound(null, p.blockPosition(), ModSounds.ALARM,
-						SoundSource.PLAYERS, 1.0F, 1.0F);
 				phone = true;
+				break;
 			}
 		}
 
 		Runnable quake = () -> begin(server, refLevel, refPos, epiX, epiZ, angle, magnitude, depthKm, duration);
 		if (phone) {
+			alertPhonePlayers(server);
+			int hiz = Math.max(1, Math.min(10, DepremConfig.telefonHiz));
+			warnTicks = Math.max(20, WARNING_TICKS / hiz);
+			warnRepeatLeft = Math.max(0, DepremConfig.telefonUyariTekrar - 1);
+			warnRepeatInterval = Math.max(5, 40 / hiz);
+			warnRepeatTimer = warnRepeatInterval;
 			pending = quake;
-			warnTicks = WARNING_TICKS;
 		} else {
 			quake.run();
 		}
@@ -188,13 +195,42 @@ public final class EarthquakeManager {
 
 	private static void tickQuake(MinecraftServer server) {
 		if (pending != null) {
+			if (warnRepeatLeft > 0 && --warnRepeatTimer <= 0) {
+				alertPhonePlayers(server);
+				warnRepeatLeft--;
+				warnRepeatTimer = warnRepeatInterval;
+			}
 			if (--warnTicks <= 0) {
 				Runnable quake = pending;
 				pending = null;
+				warnRepeatLeft = 0;
 				quake.run();
 			}
 		} else if (running > 0 && ++elapsed >= running) {
 			finish(server, true);
+		}
+	}
+
+	private static void alertPhonePlayers(MinecraftServer server) {
+		float volume = Math.max(0.0F, Math.min(1.0F, DepremConfig.telefonSesDuzeyi / 100.0F));
+		float pitch = Math.min(2.0F, 0.8F + DepremConfig.telefonHiz * 0.2F);
+		String text = DepremConfig.telefonUyariMetni;
+		Component msg = Component.literal("§c[TELEFON UYARISI] §f" + text);
+		for (ServerPlayer p : PlayerLookup.all(server)) {
+			if (p.level().dimension().equals(Level.OVERWORLD) && hasPhone(p)) {
+				if (volume > 0.0F) {
+					((ServerLevel) p.level()).playSound(null, p.blockPosition(), ModSounds.ALARM,
+							SoundSource.PLAYERS, volume, pitch);
+				}
+				if (DepremConfig.telefonBildirim == 2) {
+					// Bildirim 2: Ekran ortasinda buyuk uyari (Actionbar + sohbet yerine)
+					p.sendSystemMessage(Component.literal("§4§l⚠ " + text), true);
+				} else {
+					// Bildirim 1: Sohbet + Actionbar
+					p.sendSystemMessage(msg);
+					p.sendSystemMessage(msg, true);
+				}
+			}
 		}
 	}
 

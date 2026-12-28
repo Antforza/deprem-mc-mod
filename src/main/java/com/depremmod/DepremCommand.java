@@ -3,6 +3,7 @@ package com.depremmod;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -21,7 +22,11 @@ import java.util.Random;
  * /deprem aralik <min_dk> <max_dk>
  * /deprem yuzde <hafif> <orta> <guclu> <buyuk>
  * /deprem yikim ac|kapat
- * /deprem tsunami ac|kapat|<yukseklik>
+ * /deprem tsunami ac|kapat|sure|boyut <7-12|otomatik>|<yukseklik>
+ * /deprem telefon ses ses_duzeyi <0-100>
+ * /deprem telefon ses deprem_uyari bildirim <bildirim1|bildirim2>
+ * /deprem telefon ses hiz <1x..10x>
+ * /deprem telefon deprem_uyarisi sesli_uyari <metin> <tekrar>
  */
 public final class DepremCommand {
 	private static final Random RNG = new Random();
@@ -29,6 +34,19 @@ public final class DepremCommand {
 	private DepremCommand() {}
 
 	public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+		var hizNode = Commands.literal("hiz");
+		for (int i = 1; i <= 10; i++) {
+			final int val = i;
+			hizNode.then(Commands.literal(i + "x").executes(ctx -> setPhoneSpeed(ctx, val)));
+		}
+
+		var boyutNode = Commands.literal("boyut")
+				.then(Commands.literal("otomatik").executes(ctx -> setTsunamiSize(ctx, 0)));
+		for (int i = 7; i <= 12; i++) {
+			final int val = i;
+			boyutNode.then(Commands.literal(Integer.toString(i)).executes(ctx -> setTsunamiSize(ctx, val)));
+		}
+
 		dispatcher.register(Commands.literal("deprem")
 				.requires(src -> src.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
 
@@ -65,8 +83,28 @@ public final class DepremCommand {
 								.then(Commands.argument("saniye", IntegerArgumentType.integer(1, 5))
 										.executes(ctx -> setTsunamiTime(ctx, IntegerArgumentType.getInteger(ctx, "saniye"))))
 								.then(Commands.literal("rastgele").executes(ctx -> setTsunamiTime(ctx, 0))))
+						.then(boyutNode)
 						.then(Commands.argument("yukseklik", IntegerArgumentType.integer(2, 20))
 								.executes(DepremCommand::testTsunami)))
+
+				.then(Commands.literal("telefon")
+						.then(Commands.literal("ses")
+								.then(Commands.literal("ses_duzeyi")
+										.then(Commands.argument("yuzde", IntegerArgumentType.integer(0, 100))
+												.executes(ctx -> setPhoneVolume(ctx, IntegerArgumentType.getInteger(ctx, "yuzde")))))
+								.then(Commands.literal("deprem_uyari")
+										.then(Commands.literal("bildirim")
+												.then(Commands.literal("bildirim1").executes(ctx -> setPhoneNotify(ctx, 1)))
+												.then(Commands.literal("bildirim2").executes(ctx -> setPhoneNotify(ctx, 2)))))
+								.then(hizNode))
+						.then(Commands.literal("deprem_uyarisi")
+								.then(Commands.literal("sesli_uyari")
+										.then(Commands.argument("metin", StringArgumentType.string())
+												.executes(ctx -> setPhoneAlertText(ctx, StringArgumentType.getString(ctx, "metin"), 1))
+												.then(Commands.argument("tekrar", IntegerArgumentType.integer(1, 20))
+														.executes(ctx -> setPhoneAlertText(ctx,
+																StringArgumentType.getString(ctx, "metin"),
+																IntegerArgumentType.getInteger(ctx, "tekrar"))))))))
 
 				.then(Commands.literal("aralik")
 						.then(Commands.argument("min", IntegerArgumentType.integer(1, 600))
@@ -167,6 +205,40 @@ public final class DepremCommand {
 		return reply(ctx, "Tsunami sallantı bitince " + tsunamiTimeText() + " sonra gelecek.");
 	}
 
+	private static int setTsunamiSize(CommandContext<CommandSourceStack> ctx, int size) {
+		DepremConfig.tsunamiBoyut = size;
+		DepremConfig.save();
+		return reply(ctx, size == 0
+				? "Tsunami boyutu: Otomatik (deprem şiddetine göre)."
+				: "Tsunami boyutu şiddeti " + size + " olarak ayarlandı.");
+	}
+
+	private static int setPhoneVolume(CommandContext<CommandSourceStack> ctx, int percent) {
+		DepremConfig.telefonSesDuzeyi = percent;
+		DepremConfig.save();
+		return reply(ctx, "Telefon ses düzeyi: %" + percent);
+	}
+
+	private static int setPhoneNotify(CommandContext<CommandSourceStack> ctx, int mode) {
+		DepremConfig.telefonBildirim = mode;
+		DepremConfig.save();
+		String label = (mode == 2) ? "Bildirim 2 (Ekran ortası büyük uyarı)" : "Bildirim 1 (Sohbet + ekran altı)";
+		return reply(ctx, "Telefon uyarı modu: " + label);
+	}
+
+	private static int setPhoneSpeed(CommandContext<CommandSourceStack> ctx, int speed) {
+		DepremConfig.telefonHiz = speed;
+		DepremConfig.save();
+		return reply(ctx, "Telefon uyarı hızı: " + speed + "x");
+	}
+
+	private static int setPhoneAlertText(CommandContext<CommandSourceStack> ctx, String text, int repeat) {
+		DepremConfig.telefonUyariMetni = text;
+		DepremConfig.telefonUyariTekrar = repeat;
+		DepremConfig.save();
+		return reply(ctx, "Telefon sesli uyarı metni: "" + text + "" (" + repeat + " kere)");
+	}
+
 	private static String tsunamiTimeText() {
 		return DepremConfig.tsunamiSure > 0 ? DepremConfig.tsunamiSure + " sn" : "1-5 sn (rastgele)";
 	}
@@ -222,6 +294,11 @@ public final class DepremCommand {
 				+ " (" + DepremConfig.minMinutes + "-" + DepremConfig.maxMinutes + " dk)"
 				+ " | Yıkım: " + (DepremConfig.yikim ? "açık" : "kapalı")
 				+ " | Tsunami: " + (DepremConfig.tsunami ? "açık, " + tsunamiTimeText() : "kapalı")
+				+ " | Tsunami boyut: " + (DepremConfig.tsunamiBoyut == 0 ? "otomatik" : DepremConfig.tsunamiBoyut)
+				+ " | Tel ses: %" + DepremConfig.telefonSesDuzeyi
+				+ ", hız: " + DepremConfig.telefonHiz + "x"
+				+ ", bildirim: " + DepremConfig.telefonBildirim
+				+ ", tekrar: " + DepremConfig.telefonUyariTekrar
 				+ " | " + percentText());
 	}
 }
