@@ -23,18 +23,17 @@ public final class DepremConfig {
 	public static boolean tsunami = true;
 	/** Sallanti bitince dalga kac saniyede gelsin (1-5). 0 = her seferinde rastgele. */
 	public static int tsunamiSure = 0;
-	/** Tsunami boyutu/siddeti (7-12). 0 = deprem siddetine gore otomatik. */
+	/** Tsunami boyutu: 7-12. 0 = depremin siddetine gore. */
 	public static int tsunamiBoyut = 0;
-	/** Telefon alarm ses duzeyi (0-100). */
-	public static int telefonSesDuzeyi = 100;
-	/** Telefon bildirim modu: 1 = Sohbet + Actionbar, 2 = Ekran Ortasi Buyuk Baslik (Title). */
-	public static int telefonBildirim = 1;
-	/** Telefon sesli/yazili uyari metni. */
-	public static String telefonUyariMetni = "DEPREM UYARISI! Guvenli bir yere gecin!";
-	/** Telefon uyarisinin kac kere tekrarlanacagi (1-20). */
-	public static int telefonUyariTekrar = 1;
-	/** Telefon uyari hizi (1x-10x). */
-	public static int telefonHiz = 1;
+	/** Telefon: ses duzeyi 0-100, hiz 1-10, tekrar 1-10. */
+	public static int telSes = 100;
+	public static int telHiz = 1;
+	public static int telTekrar = 3;
+	/** sesli, bildirim veya ikisi */
+	public static String telUyari = "sesli";
+	/** Sesli uyarida hangi soz (0-4). */
+	public static int telSoz = 0;
+	public static String telYazi = "DEPREMMM!";
 	/** Otomatik depremlerde yuzdeler (toplam 100). */
 	public static int hafif = 45;
 	public static int orta = 35;
@@ -60,14 +59,14 @@ public final class DepremConfig {
 			yikim = Boolean.parseBoolean(props.getProperty("yikim", "false"));
 			tsunami = Boolean.parseBoolean(props.getProperty("tsunami", "true"));
 			tsunamiSure = Math.min(5, parse(props.getProperty("tsunami_sure"), 0));
-			int tb = parse(props.getProperty("tsunami_boyut"), 0);
-			tsunamiBoyut = (tb >= 7 && tb <= 12) ? tb : 0;
-			telefonSesDuzeyi = Math.min(100, parse(props.getProperty("telefon_ses_duzeyi"), 100));
-			int bild = parse(props.getProperty("telefon_bildirim"), 1);
-			telefonBildirim = (bild == 2) ? 2 : 1;
-			telefonUyariMetni = props.getProperty("telefon_uyari_metni", "DEPREM UYARISI! Guvenli bir yere gecin!");
-			telefonUyariTekrar = Math.max(1, Math.min(20, parse(props.getProperty("telefon_uyari_tekrar"), 1)));
-			telefonHiz = Math.max(1, Math.min(10, parse(props.getProperty("telefon_hiz"), 1)));
+			int boyut = parse(props.getProperty("tsunami_boyut"), 0);
+			tsunamiBoyut = boyut >= 7 ? Math.min(12, boyut) : 0;
+			telSes = Math.min(100, parse(props.getProperty("telefon_ses"), 100));
+			telHiz = Math.max(1, Math.min(10, parse(props.getProperty("telefon_hiz"), 1)));
+			telTekrar = Math.max(1, Math.min(10, parse(props.getProperty("telefon_tekrar"), 3)));
+			telSoz = Math.min(ModSounds.PHRASES - 1, parse(props.getProperty("telefon_soz"), 0));
+			telUyari = props.getProperty("telefon_uyari", "sesli");
+			telYazi = props.getProperty("telefon_yazi", "DEPREMMM!");
 			minMinutes = Math.max(1, parse(props.getProperty("min_dakika"), 10));
 			maxMinutes = Math.max(minMinutes, parse(props.getProperty("max_dakika"), 30));
 			hafif = parse(props.getProperty("yuzde_hafif"), 45);
@@ -86,11 +85,12 @@ public final class DepremConfig {
 		props.setProperty("tsunami", Boolean.toString(tsunami));
 		props.setProperty("tsunami_sure", Integer.toString(tsunamiSure));
 		props.setProperty("tsunami_boyut", Integer.toString(tsunamiBoyut));
-		props.setProperty("telefon_ses_duzeyi", Integer.toString(telefonSesDuzeyi));
-		props.setProperty("telefon_bildirim", Integer.toString(telefonBildirim));
-		props.setProperty("telefon_uyari_metni", telefonUyariMetni);
-		props.setProperty("telefon_uyari_tekrar", Integer.toString(telefonUyariTekrar));
-		props.setProperty("telefon_hiz", Integer.toString(telefonHiz));
+		props.setProperty("telefon_ses", Integer.toString(telSes));
+		props.setProperty("telefon_hiz", Integer.toString(telHiz));
+		props.setProperty("telefon_tekrar", Integer.toString(telTekrar));
+		props.setProperty("telefon_soz", Integer.toString(telSoz));
+		props.setProperty("telefon_uyari", telUyari);
+		props.setProperty("telefon_yazi", telYazi);
 		props.setProperty("min_dakika", Integer.toString(minMinutes));
 		props.setProperty("max_dakika", Integer.toString(maxMinutes));
 		props.setProperty("yuzde_hafif", Integer.toString(hafif));

@@ -1,7 +1,257 @@
 {
-  "alarm": {
-    "sounds": [
-      "deprem:alarm"
-    ]
-  }
+ "tel_0_1": {
+  "sounds": [
+   "deprem:tel/s0_1"
+  ]
+ },
+ "tel_0_2": {
+  "sounds": [
+   "deprem:tel/s0_2"
+  ]
+ },
+ "tel_0_3": {
+  "sounds": [
+   "deprem:tel/s0_3"
+  ]
+ },
+ "tel_0_4": {
+  "sounds": [
+   "deprem:tel/s0_4"
+  ]
+ },
+ "tel_0_5": {
+  "sounds": [
+   "deprem:tel/s0_5"
+  ]
+ },
+ "tel_0_6": {
+  "sounds": [
+   "deprem:tel/s0_6"
+  ]
+ },
+ "tel_0_7": {
+  "sounds": [
+   "deprem:tel/s0_7"
+  ]
+ },
+ "tel_0_8": {
+  "sounds": [
+   "deprem:tel/s0_8"
+  ]
+ },
+ "tel_0_9": {
+  "sounds": [
+   "deprem:tel/s0_9"
+  ]
+ },
+ "tel_0_10": {
+  "sounds": [
+   "deprem:tel/s0_10"
+  ]
+ },
+ "tel_1_1": {
+  "sounds": [
+   "deprem:tel/s1_1"
+  ]
+ },
+ "tel_1_2": {
+  "sounds": [
+   "deprem:tel/s1_2"
+  ]
+ },
+ "tel_1_3": {
+  "sounds": [
+   "deprem:tel/s1_3"
+  ]
+ },
+ "tel_1_4": {
+  "sounds": [
+   "deprem:tel/s1_4"
+  ]
+ },
+ "tel_1_5": {
+  "sounds": [
+   "deprem:tel/s1_5"
+  ]
+ },
+ "tel_1_6": {
+  "sounds": [
+   "deprem:tel/s1_6"
+  ]
+ },
+ "tel_1_7": {
+  "sounds": [
+   "deprem:tel/s1_7"
+  ]
+ },
+ "tel_1_8": {
+  "sounds": [
+   "deprem:tel/s1_8"
+  ]
+ },
+ "tel_1_9": {
+  "sounds": [
+   "deprem:tel/s1_9"
+  ]
+ },
+ "tel_1_10": {
+  "sounds": [
+   "deprem:tel/s1_10"
+  ]
+ },
+ "tel_2_1": {
+  "sounds": [
+   "deprem:tel/s2_1"
+  ]
+ },
+ "tel_2_2": {
+  "sounds": [
+   "deprem:tel/s2_2"
+  ]
+ },
+ "tel_2_3": {
+  "sounds": [
+   "deprem:tel/s2_3"
+  ]
+ },
+ "tel_2_4": {
+  "sounds": [
+   "deprem:tel/s2_4"
+  ]
+ },
+ "tel_2_5": {
+  "sounds": [
+   "deprem:tel/s2_5"
+  ]
+ },
+ "tel_2_6": {
+  "sounds": [
+   "deprem:tel/s2_6"
+  ]
+ },
+ "tel_2_7": {
+  "sounds": [
+   "deprem:tel/s2_7"
+  ]
+ },
+ "tel_2_8": {
+  "sounds": [
+   "deprem:tel/s2_8"
+  ]
+ },
+ "tel_2_9": {
+  "sounds": [
+   "deprem:tel/s2_9"
+  ]
+ },
+ "tel_2_10": {
+  "sounds": [
+   "deprem:tel/s2_10"
+  ]
+ },
+ "tel_3_1": {
+  "sounds": [
+   "deprem:tel/s3_1"
+  ]
+ },
+ "tel_3_2": {
+  "sounds": [
+   "deprem:tel/s3_2"
+  ]
+ },
+ "tel_3_3": {
+  "sounds": [
+   "deprem:tel/s3_3"
+  ]
+ },
+ "tel_3_4": {
+  "sounds": [
+   "deprem:tel/s3_4"
+  ]
+ },
+ "tel_3_5": {
+  "sounds": [
+   "deprem:tel/s3_5"
+  ]
+ },
+ "tel_3_6": {
+  "sounds": [
+   "deprem:tel/s3_6"
+  ]
+ },
+ "tel_3_7": {
+  "sounds": [
+   "deprem:tel/s3_7"
+  ]
+ },
+ "tel_3_8": {
+  "sounds": [
+   "deprem:tel/s3_8"
+  ]
+ },
+ "tel_3_9": {
+  "sounds": [
+   "deprem:tel/s3_9"
+  ]
+ },
+ "tel_3_10": {
+  "sounds": [
+   "deprem:tel/s3_10"
+  ]
+ },
+ "tel_4_1": {
+  "sounds": [
+   "deprem:tel/s4_1"
+  ]
+ },
+ "tel_4_2": {
+  "sounds": [
+   "deprem:tel/s4_2"
+  ]
+ },
+ "tel_4_3": {
+  "sounds": [
+   "deprem:tel/s4_3"
+  ]
+ },
+ "tel_4_4": {
+  "sounds": [
+   "deprem:tel/s4_4"
+  ]
+ },
+ "tel_4_5": {
+  "sounds": [
+   "deprem:tel/s4_5"
+  ]
+ },
+ "tel_4_6": {
+  "sounds": [
+   "deprem:tel/s4_6"
+  ]
+ },
+ "tel_4_7": {
+  "sounds": [
+   "deprem:tel/s4_7"
+  ]
+ },
+ "tel_4_8": {
+  "sounds": [
+   "deprem:tel/s4_8"
+  ]
+ },
+ "tel_4_9": {
+  "sounds": [
+   "deprem:tel/s4_9"
+  ]
+ },
+ "tel_4_10": {
+  "sounds": [
+   "deprem:tel/s4_10"
+  ]
+ },
+ "ding": {
+  "sounds": [
+   "deprem:tel/ding"
+  ]
+ }
 }

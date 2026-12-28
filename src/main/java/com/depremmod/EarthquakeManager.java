@@ -9,7 +9,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.level.Level;
 
@@ -42,6 +41,7 @@ public final class EarthquakeManager {
 
 	public static void tick(MinecraftServer server) {
 		tickQuake(server);
+		Alarm.tick();
 		if (!DepremConfig.autoEnabled) {
 			ticksUntilNext = -1;
 			return;
@@ -121,9 +121,6 @@ public final class EarthquakeManager {
 
 	private static Runnable pending;   // alarm caldi, sallanti bekliyor
 	private static int warnTicks;
-	private static int warnRepeatLeft;
-	private static int warnRepeatTimer;
-	private static int warnRepeatInterval;
 	private static int running;        // sallantinin toplam tick'i, 0 = yok
 	private static int elapsed;
 
@@ -142,6 +139,7 @@ public final class EarthquakeManager {
 
 		// Onceki deprem varsa sessizce kapat
 		pending = null;
+		Alarm.clear();
 		Yikim.clear();
 		Tsunami.clear();
 		finish(server, false);
@@ -149,20 +147,15 @@ public final class EarthquakeManager {
 		boolean phone = false;
 		for (ServerPlayer p : PlayerLookup.all(server)) {
 			if (p.level().dimension().equals(Level.OVERWORLD) && hasPhone(p)) {
+				Alarm.start(p);
 				phone = true;
-				break;
 			}
 		}
 
 		Runnable quake = () -> begin(server, refLevel, refPos, epiX, epiZ, angle, magnitude, depthKm, duration);
 		if (phone) {
-			alertPhonePlayers(server);
-			int hiz = Math.max(1, Math.min(10, DepremConfig.telefonHiz));
-			warnTicks = Math.max(20, WARNING_TICKS / hiz);
-			warnRepeatLeft = Math.max(0, DepremConfig.telefonUyariTekrar - 1);
-			warnRepeatInterval = Math.max(5, 40 / hiz);
-			warnRepeatTimer = warnRepeatInterval;
 			pending = quake;
+			warnTicks = WARNING_TICKS;
 		} else {
 			quake.run();
 		}
@@ -189,48 +182,19 @@ public final class EarthquakeManager {
 		}
 		if (DepremConfig.tsunami && magnitude >= 7.0 && refLevel.dimension().equals(Level.OVERWORLD)) {
 			Tsunami.start(refLevel, refPos, Math.cos(angle), Math.sin(angle),
-					Tsunami.heightFor(magnitude), duration, Tsunami.arrivalSeconds());
+					Tsunami.heightFor(DepremConfig.tsunamiBoyut > 0 ? DepremConfig.tsunamiBoyut : magnitude), duration, Tsunami.arrivalSeconds());
 		}
 	}
 
 	private static void tickQuake(MinecraftServer server) {
 		if (pending != null) {
-			if (warnRepeatLeft > 0 && --warnRepeatTimer <= 0) {
-				alertPhonePlayers(server);
-				warnRepeatLeft--;
-				warnRepeatTimer = warnRepeatInterval;
-			}
 			if (--warnTicks <= 0) {
 				Runnable quake = pending;
 				pending = null;
-				warnRepeatLeft = 0;
 				quake.run();
 			}
 		} else if (running > 0 && ++elapsed >= running) {
 			finish(server, true);
-		}
-	}
-
-	private static void alertPhonePlayers(MinecraftServer server) {
-		float volume = Math.max(0.0F, Math.min(1.0F, DepremConfig.telefonSesDuzeyi / 100.0F));
-		float pitch = Math.min(2.0F, 0.8F + DepremConfig.telefonHiz * 0.2F);
-		String text = DepremConfig.telefonUyariMetni;
-		Component msg = Component.literal("§c[TELEFON UYARISI] §f" + text);
-		for (ServerPlayer p : PlayerLookup.all(server)) {
-			if (p.level().dimension().equals(Level.OVERWORLD) && hasPhone(p)) {
-				if (volume > 0.0F) {
-					((ServerLevel) p.level()).playSound(null, p.blockPosition(), ModSounds.ALARM,
-							SoundSource.PLAYERS, volume, pitch);
-				}
-				if (DepremConfig.telefonBildirim == 2) {
-					// Bildirim 2: Ekran ortasinda buyuk uyari (Actionbar + sohbet yerine)
-					p.sendSystemMessage(Component.literal("§4§l⚠ " + text), true);
-				} else {
-					// Bildirim 1: Sohbet + Actionbar
-					p.sendSystemMessage(msg);
-					p.sendSystemMessage(msg, true);
-				}
-			}
 		}
 	}
 
@@ -251,6 +215,7 @@ public final class EarthquakeManager {
 
 	public static void stop(MinecraftServer server) {
 		pending = null;
+		Alarm.clear();
 		Yikim.clear();
 		Tsunami.clear();
 		finish(server, true);
@@ -259,6 +224,7 @@ public final class EarthquakeManager {
 	/** Dunya kapaninca. */
 	public static void reset() {
 		pending = null;
+		Alarm.clear();
 		running = 0;
 		ticksUntilNext = -1;
 	}
