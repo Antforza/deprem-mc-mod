@@ -3,6 +3,7 @@ package com.depremmod;
 import com.depremmod.net.DepremStartPayload;
 import com.depremmod.net.DepremStopPayload;
 import com.depremmod.net.TsunamiPushPayload;
+import com.depremmod.net.PhoneActionPayload;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -51,6 +52,7 @@ public class DepremMod implements ModInitializer {
 		PayloadTypeRegistry.clientboundPlay().register(DepremStartPayload.TYPE, DepremStartPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(DepremStopPayload.TYPE, DepremStopPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(TsunamiPushPayload.TYPE, TsunamiPushPayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(PhoneActionPayload.TYPE, PhoneActionPayload.CODEC);
 
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
 				DepremCommand.register(dispatcher));

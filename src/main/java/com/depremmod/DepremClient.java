@@ -5,6 +5,7 @@ import com.depremmod.client.QuakeHistory;
 import com.depremmod.client.ShakeController;
 import com.depremmod.net.DepremStartPayload;
 import com.depremmod.net.DepremStopPayload;
+import com.depremmod.net.PhoneActionPayload;
 import com.depremmod.net.TsunamiPushPayload;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -16,7 +17,9 @@ public class DepremClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		// Telefon sag tiklaninca uygulama ekrani acilsin
-		TelefonItem.openScreenHook = () -> Minecraft.getInstance().gui.setScreen(new PhoneScreen());
+		TelefonItem.openScreenHook = PhoneScreen::use;
+		ClientPlayNetworking.registerGlobalReceiver(PhoneActionPayload.TYPE, (payload, context) ->
+				PhoneScreen.action(payload.action(), payload.value()));
 
 		ClientPlayNetworking.registerGlobalReceiver(DepremStartPayload.TYPE, (payload, context) -> {
 			QuakeHistory.add(payload);
@@ -37,6 +40,9 @@ public class DepremClient implements ClientModInitializer {
 		});
 
 		// Kamera sallanmasi her client tick'te uygulanir
-		ClientTickEvents.END_CLIENT_TICK.register(client -> ShakeController.tick(client.player));
+		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			ShakeController.tick(client.player);
+			PhoneScreen.cameraTick(client);
+		});
 	}
 }

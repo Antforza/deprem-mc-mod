@@ -1,11 +1,13 @@
 package com.depremmod;
 
+import com.depremmod.net.PhoneActionPayload;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -72,6 +74,8 @@ public final class DepremCommand {
 
 				.then(phoneCommand())
 
+				.then(Commands.literal("telefonlar").executes(ctx -> phoneAction(ctx, "modeller", 0)))
+
 				.then(Commands.literal("aralik")
 						.then(Commands.argument("min", IntegerArgumentType.integer(1, 600))
 								.then(Commands.argument("max", IntegerArgumentType.integer(1, 600))
@@ -135,6 +139,11 @@ public final class DepremCommand {
 		return Commands.literal("telefon")
 				.executes(DepremCommand::phoneStatus)
 				.then(Commands.literal("deneme").executes(DepremCommand::phoneTest))
+				.then(Commands.literal("kilif").executes(ctx -> phoneAction(ctx, "kilif", 0)))
+				.then(Commands.literal("tamir").executes(ctx -> phoneAction(ctx, "tamir", 0)))
+				.then(Commands.literal("kirilma")
+						.then(Commands.argument("sayi", IntegerArgumentType.integer(0, 10000))
+								.executes(ctx -> phoneAction(ctx, "kirilma", IntegerArgumentType.getInteger(ctx, "sayi")))))
 				.then(Commands.literal("ses")
 						.executes(DepremCommand::phoneStatus)
 						.then(Commands.argument("duzey", IntegerArgumentType.integer(0, 100))
@@ -159,6 +168,22 @@ public final class DepremCommand {
 									DepremConfig.telTekrar = IntegerArgumentType.getInteger(ctx, "kac");
 									return phoneSaved(ctx);
 								})));
+	}
+
+	private static int phoneAction(CommandContext<CommandSourceStack> ctx, String action, int value) {
+		ServerPlayer player = ctx.getSource().getPlayer();
+		if (player == null) {
+			ctx.getSource().sendFailure(Component.literal("Oyuncu yok."));
+			return 0;
+		}
+		ServerPlayNetworking.send(player, new PhoneActionPayload(action, value));
+		if (action.equals("tamir")) {
+			return reply(ctx, "Telefon tamir edildi.");
+		}
+		if (action.equals("kirilma")) {
+			return reply(ctx, value > 0 ? "Ekran " + value + " kez shift + sağ tıkta kırılacak." : "Ekran hiç kırılmayacak.");
+		}
+		return 1;
 	}
 
 	private static int setAlertType(CommandContext<CommandSourceStack> ctx, String type) {

@@ -13,7 +13,7 @@ import net.minecraft.world.level.Level;
  */
 public class TelefonItem extends Item {
 	/** DepremClient tarafindan ayarlanir. */
-	public static Runnable openScreenHook = () -> {};
+	public static java.util.function.Consumer<Boolean> openScreenHook = sneaking -> {};
 
 	public TelefonItem(Properties properties) {
 		super(properties);
@@ -22,7 +22,7 @@ public class TelefonItem extends Item {
 	@Override
 	public InteractionResult use(Level level, Player player, InteractionHand hand) {
 		if (level.isClientSide()) {
-			openScreenHook.run();
+			openScreenHook.accept(player.isShiftKeyDown());
 		}
 		return InteractionResult.SUCCESS;
 	}
