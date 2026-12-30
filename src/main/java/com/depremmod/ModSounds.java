@@ -19,6 +19,8 @@ public final class ModSounds {
 
 	private static final SoundEvent[][] VOICE = new SoundEvent[PHRASES][SPEEDS];
 	public static final SoundEvent DING = SoundEvent.createVariableRangeEvent(DepremMod.id("ding"));
+	/** Piyano ve katlama sesi. */
+	public static final SoundEvent NOTA = SoundEvent.createVariableRangeEvent(DepremMod.id("nota"));
 
 	private ModSounds() {}
 
@@ -28,6 +30,7 @@ public final class ModSounds {
 
 	public static void initialize() {
 		Registry.register(BuiltInRegistries.SOUND_EVENT, DepremMod.id("ding"), DING);
+		Registry.register(BuiltInRegistries.SOUND_EVENT, DepremMod.id("nota"), NOTA);
 		for (int p = 0; p < PHRASES; p++) {
 			for (int s = 1; s <= SPEEDS; s++) {
 				String name = "tel_" + p + "_" + s;

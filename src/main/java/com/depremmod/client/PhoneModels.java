@@ -48,6 +48,12 @@ public final class PhoneModels {
 
 	private PhoneModels() {}
 
+	/** Esya kimligi: "iPhone 18 Pro Max" -> "iphone_18_pro_max". */
+	public static String slug(String name) {
+		return name.toLowerCase(java.util.Locale.ROOT).replace("+", " plus")
+				.replaceAll("[^a-z0-9]+", "_").replaceAll("^_|_$", "");
+	}
+
 	public static Model byName(String name) {
 		for (Model m : ALL) {
 			if (m.name().equals(name)) {

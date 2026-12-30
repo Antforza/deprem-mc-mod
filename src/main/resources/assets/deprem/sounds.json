@@ -253,5 +253,10 @@
   "sounds": [
    "deprem:tel/ding"
   ]
+ },
+ "nota": {
+  "sounds": [
+   "deprem:tel/nota"
+  ]
  }
 }

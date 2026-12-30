@@ -1,0 +1,25 @@
+package com.depremmod;
+
+import com.mojang.serialization.Codec;
+import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.codec.ByteBufCodecs;
+
+/** Her telefon esyasinin kendi durumu: katli mi, kirik mi, kac kez katlandi. */
+public final class ModComponents {
+	public static final DataComponentType<Boolean> KATLI =
+			DataComponentType.<Boolean>builder().persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build();
+	public static final DataComponentType<Boolean> KIRIK =
+			DataComponentType.<Boolean>builder().persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build();
+	public static final DataComponentType<Integer> KATLAMA =
+			DataComponentType.<Integer>builder().persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT).build();
+
+	private ModComponents() {}
+
+	public static void initialize() {
+		Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, DepremMod.id("katli"), KATLI);
+		Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, DepremMod.id("kirik"), KIRIK);
+		Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, DepremMod.id("katlama"), KATLAMA);
+	}
+}

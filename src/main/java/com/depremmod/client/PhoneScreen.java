@@ -15,7 +15,6 @@ import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -25,14 +24,18 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Random;
 
 /** Telefon: kilit ekrani, uygulamalar, magaza, kilif, Paint, Nokia 3310. */
 public class PhoneScreen extends Screen {
 	public enum Page {
-		WELCOME, LOCK, PIN, SETPIN, HOME, QUAKE, SETTINGS, CAMERA, GALLERY, STORE, MODELS, CASE, PAINT,
-		PREVIEW, SNAKE, CALC, CLOCK, COMPASS, NOTES, XOX, WEATHER, NOKIA
+		WELCOME, LOCK, PIN, SETPIN, HOME, QUAKE, SETTINGS, CAMERA, GALLERY, STORE, CASE, PAINT,
+		PREVIEW, SNAKE, CALC, CLOCK, COMPASS, NOTES, XOX, WEATHER, NOKIA, MINI
 	}
 
 	private record Hit(int x, int y, int w, int h, Runnable action) {}
@@ -40,7 +43,6 @@ public class PhoneScreen extends Screen {
 	// Telefonun mantiksal boyutu; ekrana gore olceklenir
 	private static final int W = 140;
 	private static final int H = 252;
-	private static final String[] STORE_APPS = {"Yılan", "Paint", "XOX", "Hesap", "Saat", "Pusula", "Notlar", "Hava"};
 	private static final String[] CASES = {
 			"yok", "siyah", "beyaz", "kirmizi", "mavi", "pembe", "bjk", "gs", "fb", "ts", "paint", "foto"};
 	private static final String[] CASE_NAMES = {
@@ -60,8 +62,20 @@ public class PhoneScreen extends Screen {
 
 	private String entry = "";
 	private String message = "";
-	private int brand = 0;
 	private int listPage = 0;
+	private int homePage = 0;
+	private final Model model;
+	private final boolean broken;
+	private final MiniApps mini = new MiniApps(this);
+	private String miniApp = "";
+	private String splashApp = "";
+	private long splashUntil;
+	private int storeTab = 0;
+	private String storeDetail;
+	private String query = "";
+	/** Indirilenler: uygulama -> baslama zamani. */
+	private static final Map<String, Long> INSTALLING = new HashMap<>();
+	private static Model lastModel;
 	private int color = 0;
 	private int photoIndex = 0;
 	private Pic shown;
@@ -78,70 +92,40 @@ public class PhoneScreen extends Screen {
 	private final int[] xox = new int[9];
 	private String xoxResult = "";
 
-	public PhoneScreen() {
-		this(null);
-	}
-
-	public PhoneScreen(Page start) {
+	private PhoneScreen(Model model, boolean broken, Page start) {
 		super(Component.literal("Telefon"));
 		PhoneData.load();
+		this.model = model;
+		this.broken = broken;
+		lastModel = model;
 		if (start != null) {
 			page = start;
-		} else if (model().style() == Style.NOKIA) {
+		} else if (model.style() == Style.NOKIA) {
 			page = Page.NOKIA;
 		} else {
 			page = PhoneData.setupDone ? Page.LOCK : Page.WELCOME;
 		}
 	}
 
-	private static Model model() {
-		return PhoneModels.byName(PhoneData.model);
+	private Model model() {
+		return model;
 	}
 
-	// ------------------------------------------------------------ item / komut girisleri
+	/** Eski Deprem Telefonu (model yok) varsayilan modelle acilir. */
+	private static Model orDefault(Model m) {
+		return m != null ? m : PhoneModels.byName("iPhone 18 Pro Max");
+	}
 
-	/** Telefona sag tik (shift: ekrani kapat/ac, cok yapinca kirilir). */
-	public static void use(boolean sneaking) {
-		PhoneData.load();
-		Minecraft mc = Minecraft.getInstance();
-		if (sneaking) {
-			if (!PhoneData.broken) {
-				PhoneData.closed = !PhoneData.closed;
-				PhoneData.toggles++;
-				if (PhoneData.breakAfter > 0 && PhoneData.toggles >= PhoneData.breakAfter) {
-					PhoneData.broken = true;
-					PhoneData.closed = false;
-					if (mc.player != null) {
-						mc.player.playSound(SoundEvents.GLASS_BREAK, 1.0F, 1.0F);
-					}
-				}
-			}
-		} else {
-			PhoneData.closed = false;
-		}
-		PhoneData.save();
-		mc.gui.setScreen(new PhoneScreen());
+	/** Telefona sag tik. */
+	public static void use(Model model, boolean broken) {
+		Minecraft.getInstance().gui.setScreen(new PhoneScreen(orDefault(model), broken, null));
 	}
 
 	/** Sunucudaki /deprem komutlarindan gelen istekler. */
 	public static void action(String action, int value) {
-		PhoneData.load();
 		Minecraft mc = Minecraft.getInstance();
-		switch (action) {
-			case "modeller" -> mc.gui.setScreen(new PhoneScreen(Page.MODELS));
-			case "kilif" -> mc.gui.setScreen(new PhoneScreen(Page.CASE));
-			case "kirilma" -> {
-				PhoneData.breakAfter = value;
-				PhoneData.toggles = 0;
-				PhoneData.save();
-			}
-			case "tamir" -> {
-				PhoneData.broken = false;
-				PhoneData.closed = false;
-				PhoneData.toggles = 0;
-				PhoneData.save();
-			}
-			default -> { }
+		if (action.equals("kilif")) {
+			mc.gui.setScreen(new PhoneScreen(orDefault(lastModel), false, Page.CASE));
 		}
 	}
 
@@ -166,7 +150,7 @@ public class PhoneScreen extends Screen {
 		} catch (Exception e) {
 			// klasor olusturulamadi
 		}
-		mc.gui.setScreen(new PhoneScreen(Page.GALLERY));
+		mc.gui.setScreen(new PhoneScreen(orDefault(lastModel), false, Page.GALLERY));
 	}
 
 	private static Path photoDir() {
@@ -191,7 +175,8 @@ public class PhoneScreen extends Screen {
 		g.pose().pushMatrix();
 		g.pose().translate(ox, oy);
 		g.pose().scale(scale, scale);
-		if (model().style() == Style.NOKIA && page != Page.MODELS && page != Page.CASE && page != Page.PAINT
+		finishInstalls();
+		if (model().style() == Style.NOKIA && page != Page.CASE && page != Page.PAINT
 				&& page != Page.PREVIEW) {
 			drawNokia(g);
 		} else {
@@ -202,17 +187,13 @@ public class PhoneScreen extends Screen {
 
 	private void drawPhone(GuiGraphicsExtractor g) {
 		Model m = model();
-		if (PhoneData.closed && !PhoneData.broken && page != Page.MODELS && page != Page.CASE) {
-			drawClosed(g, m);
-			return;
-		}
 		drawCase(g, PhoneData.kase, 0, 0, W, H, bodyColor(m));
 		boolean homeButton = m.style() == Style.HOME;
 		int top = homeButton ? 22 : 6;
 		int bottom = homeButton ? H - 24 : H - 6;
 		g.fill(6, top, W - 6, bottom, 0xFF0B1424);
 
-		if (PhoneData.broken) {
+		if (broken) {
 			drawCracks(g, top, bottom);
 		} else {
 			g.text(this.font, time(), 10, top + 4, 0xFFFFFFFF, false);
@@ -241,27 +222,6 @@ public class PhoneScreen extends Screen {
 		}
 	}
 
-	private void drawClosed(GuiGraphicsExtractor g, Model m) {
-		boolean folds = m.style() == Style.FLIP || m.style() == Style.FOLD;
-		if (folds) {
-			int y = H / 4;
-			drawCase(g, PhoneData.kase, 0, y, W, H / 2, bodyColor(m));
-			g.fill(20, y + 16, W - 20, y + 60, 0xFF000000);
-			center(g, time(), W / 2, y + 34, 0xFFFFFFFF);
-			center(g, m.name().replace("Galaxy ", ""), W / 2, y + 76, 0xFFFFFFFF);
-			button(g, 40, y + 94, 60, 16, "Aç", 0xFF2070E0, this::open);
-		} else {
-			drawCase(g, PhoneData.kase, 0, 0, W, H, bodyColor(m));
-			g.fill(6, 6, W - 6, H - 6, 0xFF000000);
-			button(g, 40, H / 2 - 8, 60, 16, "Aç", 0xFF2B3A55, this::open);
-		}
-	}
-
-	private void open() {
-		PhoneData.closed = false;
-		PhoneData.save();
-	}
-
 	private void drawCracks(GuiGraphicsExtractor g, int top, int bottom) {
 		Random r = new Random(7);
 		for (int i = 0; i < 14; i++) {
@@ -284,6 +244,16 @@ public class PhoneScreen extends Screen {
 	}
 
 	private void drawPage(GuiGraphicsExtractor g, int y) {
+		long left = splashUntil - System.currentTimeMillis();
+		if (left > 0) {
+			// Yukleme ekrani
+			AppIcons.draw(g, splashApp, W / 2 - 22, y + 40, 44);
+			center(g, splashApp, W / 2, y + 92, 0xFFFFFFFF);
+			center(g, "Yükleniyor...", W / 2, y + 108, 0xFF9FB3D1);
+			g.fill(30, y + 124, W - 30, y + 128, 0xFF2B3A55);
+			g.fill(30, y + 124, 30 + (int) ((W - 60) * (1 - left / 700.0)), y + 128, 0xFF55DD55);
+			return;
+		}
 		switch (page) {
 			case WELCOME -> pageWelcome(g, y);
 			case LOCK -> pageLock(g, y);
@@ -294,7 +264,7 @@ public class PhoneScreen extends Screen {
 			case CAMERA -> pageCamera(g, y);
 			case GALLERY -> pageGallery(g, y);
 			case STORE -> pageStore(g, y);
-			case MODELS -> pageModels(g, y);
+			case MINI -> mini.draw(miniApp, g, y);
 			case CASE -> pageCase(g, y);
 			case PAINT -> pagePaint(g, y);
 			case PREVIEW -> pagePreview(g, y);
@@ -321,7 +291,6 @@ public class PhoneScreen extends Screen {
 			PhoneData.setupDone = true;
 			go(Page.SETPIN);
 		});
-		button(g, 30, y + 138, 80, 18, "Model seç", 0xFF2B3A55, () -> go(Page.MODELS));
 	}
 
 	private void pageLock(GuiGraphicsExtractor g, int y) {
@@ -388,34 +357,49 @@ public class PhoneScreen extends Screen {
 	}
 
 	private void pageHome(GuiGraphicsExtractor g, int y) {
+		// Duvar kagidi: fotograf ya da modele gore renk gecisi
 		if (PhoneData.kase.equals("foto")) {
-			PhoneData.photo.draw(g, 6, y - 2, W - 12, 196);
+			PhoneData.photo.draw(g, 6, y - 2, W - 12, 176);
+		} else {
+			int seed = model().name().hashCode();
+			for (int i = 0; i < 11; i++) {
+				int r = 20 + Math.floorMod(seed, 90) + i * 6;
+				int b = 90 + Math.floorMod(seed >> 8, 90) - i * 4;
+				g.fill(6, y - 2 + i * 16, W - 6, y + 14 + i * 16, 0xFF000000 | r << 16 | 40 << 8 | b);
+			}
 		}
 		List<String> apps = new ArrayList<>(Arrays.asList("Deprem", "Kamera", "Galeri", "Ayarlar", "Mağaza", "Kılıf"));
 		apps.addAll(PhoneData.installed);
-		for (int i = 0; i < apps.size(); i++) {
-			String app = apps.get(i);
+		int pages = (apps.size() + 11) / 12;
+		int p = Math.floorMod(homePage, pages);
+		for (int i = 0; i < 12 && p * 12 + i < apps.size(); i++) {
+			String app = apps.get(p * 12 + i);
 			int x = 11 + (i % 3) * 42;
-			int iy = y + 4 + (i / 3) * 36;
-			g.fill(x + 7, iy, x + 29, iy + 22, iconColor(app));
-			center(g, app.substring(0, 1), x + 18, iy + 7, 0xFFFFFFFF);
-			center(g, app.equals("Mağaza") ? storeName().replace(" Store", "") : app, x + 18, iy + 24, 0xFFFFFFFF);
-			hit(x, iy - 1, 38, 35, () -> openApp(app));
+			int iy = y + 3 + (i / 3) * 38;
+			AppIcons.draw(g, app, x + 6, iy, 24);
+			center(g, app.equals("Mağaza") ? storeName().replace(" Store", "") : app, x + 18, iy + 27, 0xFFFFFFFF);
+			hit(x, iy - 1, 38, 37, () -> openApp(app));
+		}
+		if (pages > 1) {
+			button(g, 14, y + 157, 22, 13, "<", 0x80000000, () -> homePage--);
+			center(g, (p + 1) + " / " + pages, W / 2, y + 160, 0xFFFFFFFF);
+			button(g, W - 36, y + 157, 22, 13, ">", 0x80000000, () -> homePage++);
 		}
 	}
 
-	private static int iconColor(String app) {
-		int[] colors = {0xFFD03030, 0xFF505860, 0xFFC07820, 0xFF607090, 0xFF2070E0, 0xFF9040C0, 0xFF209050, 0xFFB03070};
-		return colors[Math.floorMod(app.hashCode(), colors.length)];
-	}
-
 	private void openApp(String app) {
+		splashApp = app;
+		splashUntil = System.currentTimeMillis() + 700L;
 		switch (app) {
 			case "Deprem" -> go(Page.QUAKE);
 			case "Kamera" -> go(Page.CAMERA);
 			case "Galeri" -> go(Page.GALLERY);
 			case "Ayarlar" -> go(Page.SETTINGS);
-			case "Mağaza" -> go(Page.STORE);
+			case "Mağaza" -> {
+				storeDetail = null;
+				query = "";
+				go(Page.STORE);
+			}
 			case "Kılıf" -> go(Page.CASE);
 			case "Yılan" -> {
 				snake = new SnakeGame(18, 20);
@@ -432,7 +416,11 @@ public class PhoneScreen extends Screen {
 			case "Pusula" -> go(Page.COMPASS);
 			case "Notlar" -> go(Page.NOTES);
 			case "Hava" -> go(Page.WEATHER);
-			default -> { }
+			default -> {
+				miniApp = app;
+				mini.reset(app);
+				go(Page.MINI);
+			}
 		}
 	}
 
@@ -490,7 +478,7 @@ public class PhoneScreen extends Screen {
 
 	private void pageSettings(GuiGraphicsExtractor g, int y) {
 		center(g, "AYARLAR", W / 2, y, 0xFFFFFFFF);
-		button(g, 12, y + 12, W - 24, 14, model().name(), 0xFF2B3A55, () -> go(Page.MODELS));
+		center(g, model().name(), W / 2, y + 15, 0xFF9FB3D1);
 		button(g, 12, y + 29, W - 24, 14, PhoneData.pin.isEmpty() ? "Şifre ekle" : "Şifre değiştir",
 				0xFF2B3A55, () -> go(Page.SETPIN));
 		if (!PhoneData.pin.isEmpty()) {
@@ -572,55 +560,133 @@ public class PhoneScreen extends Screen {
 		});
 	}
 
-	private void pageStore(GuiGraphicsExtractor g, int y) {
-		center(g, storeName(), W / 2, y, 0xFFFFFFFF);
-		for (int i = 0; i < STORE_APPS.length; i++) {
-			String app = STORE_APPS[i];
-			int iy = y + 14 + i * 21;
-			g.fill(12, iy, 28, iy + 16, iconColor(app));
-			g.text(this.font, app, 33, iy + 4, 0xFFFFFFFF, false);
-			boolean has = PhoneData.installed.contains(app);
-			button(g, W - 52, iy + 1, 42, 14, has ? "Kaldır" : "Yükle", has ? 0xFF602030 : 0xFF2070E0, () -> {
-				if (!PhoneData.installed.remove(app)) {
-					PhoneData.installed.add(app);
-				}
+	// ------------------------------------------------------------ App Store / Play Store
+
+	private static void finishInstalls() {
+		Iterator<Map.Entry<String, Long>> it = INSTALLING.entrySet().iterator();
+		while (it.hasNext()) {
+			Map.Entry<String, Long> e = it.next();
+			if (System.currentTimeMillis() - e.getValue() >= 2500L) {
+				PhoneData.installed.add(e.getKey());
 				PhoneData.save();
-			});
+				it.remove();
+			}
 		}
 	}
 
-	private void pageModels(GuiGraphicsExtractor g, int y) {
-		for (int i = 0; i < PhoneModels.BRANDS.length; i++) {
-			int idx = i;
-			button(g, 8 + i * 31, y, 30, 14, PhoneModels.BRANDS[i].equals("Samsung") ? "Sams." : PhoneModels.BRANDS[i],
-					i == brand ? 0xFF2070E0 : 0xFF2B3A55, () -> {
-						brand = idx;
-						listPage = 0;
-					});
+	private void storeButton(GuiGraphicsExtractor g, String app, int x, int y, int w) {
+		boolean apple = model().brand().equals("iPhone");
+		Long start = INSTALLING.get(app);
+		if (start != null) {
+			int percent = (int) Math.min(99, (System.currentTimeMillis() - start) / 25);
+			g.fill(x, y, x + w, y + 13, 0xFFD8DCE4);
+			g.fill(x, y, x + w * percent / 100, y + 13, apple ? 0xFF2070E0 : 0xFF01875F);
+			center(g, "%" + percent, x + w / 2, y + 3, 0xFF000000);
+			return;
 		}
-		List<Model> list = new ArrayList<>();
-		for (Model m : PhoneModels.ALL) {
-			if (m.brand().equals(PhoneModels.BRANDS[brand])) {
-				list.add(m);
+		boolean has = PhoneData.installed.contains(app);
+		String label = has ? "Aç" : apple ? "AL" : "Yükle";
+		if (apple) {
+			g.fill(x, y, x + w, y + 13, 0xFFE9EAF0);
+			center(g, label, x + w / 2, y + 3, 0xFF007AFF);
+		} else {
+			g.fill(x, y, x + w, y + 13, 0xFF01875F);
+			center(g, label, x + w / 2, y + 3, 0xFFFFFFFF);
+		}
+		hit(x, y, w, 13, () -> {
+			if (PhoneData.installed.contains(app)) {
+				openApp(app);
+			} else {
+				INSTALLING.put(app, System.currentTimeMillis());
 			}
+		});
+	}
+
+	private void dark(GuiGraphicsExtractor g, String text, int x, int y, int argb) {
+		g.text(this.font, text, x, y, argb, false);
+	}
+
+	private void pageStore(GuiGraphicsExtractor g, int y) {
+		boolean apple = model().brand().equals("iPhone");
+		g.fill(6, y - 2, W - 6, y + 172, 0xFFFFFFFF);
+		if (storeDetail != null) {
+			storeDetail(g, y);
+			return;
 		}
-		int per = 9;
-		int pages = (list.size() + per - 1) / per;
+		if (apple) {
+			dark(g, "App Store", 11, y + 2, 0xFF000000);
+			g.fill(10, y + 13, W - 10, y + 25, 0xFFE9EAF0);
+		} else {
+			g.fill(10, y + 1, W - 10, y + 25, 0xFFEEF1F6);
+			dark(g, "Play Store", 14, y + 3, 0xFF01875F);
+		}
+		dark(g, query.isEmpty() ? "Ara (yaz)" : query + "_", 14, y + 15, 0xFF70747C);
+		String[] tabs = {"Oyunlar", "Uygulamalar"};
+		for (int i = 0; i < 2; i++) {
+			int idx = i;
+			int x = i == 0 ? 12 : 66;
+			int width = this.font.width(tabs[i]);
+			dark(g, tabs[i], x, y + 30, i == storeTab ? (apple ? 0xFF007AFF : 0xFF01875F) : 0xFF70747C);
+			if (i == storeTab) {
+				g.fill(x, y + 40, x + width, y + 42, apple ? 0xFF007AFF : 0xFF01875F);
+			}
+			hit(x, y + 28, width, 14, () -> {
+				storeTab = idx;
+				listPage = 0;
+			});
+		}
+		List<String> list = new ArrayList<>();
+		for (Map.Entry<String, AppIcons.App> e : AppIcons.ALL.entrySet()) {
+			String kind = e.getValue().kind();
+			if (kind.isEmpty()) continue;
+			boolean match = query.isEmpty() ? kind.equals(storeTab == 0 ? "Oyun" : "Araç")
+					: e.getKey().toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT));
+			if (match) list.add(e.getKey());
+		}
+		int per = 4;
+		int pages = Math.max(1, (list.size() + per - 1) / per);
 		int p = Math.floorMod(listPage, pages);
 		for (int i = 0; i < per && p * per + i < list.size(); i++) {
-			// Yeniden eskiye
-			Model m = list.get(list.size() - 1 - (p * per + i));
-			button(g, 10, y + 18 + i * 17, W - 20, 15, m.name().replace("Galaxy ", ""),
-					m.name().equals(PhoneData.model) ? 0xFF209050 : 0xFF1A2744, () -> {
-						PhoneData.model = m.name();
-						PhoneData.closed = false;
-						PhoneData.save();
-						go(m.style() == Style.NOKIA ? Page.NOKIA : Page.HOME);
-					});
+			String app = list.get(p * per + i);
+			int iy = y + 46 + i * 27;
+			AppIcons.draw(g, app, 10, iy, 22);
+			dark(g, app, 36, iy + 2, 0xFF000000);
+			dark(g, apple ? AppIcons.ALL.get(app).kind() : "4." + (app.length() % 5 + 4) + " ★",
+					36, iy + 13, 0xFF70747C);
+			hit(10, iy, 84, 24, () -> storeDetail = app);
+			storeButton(g, app, W - 44, iy + 5, 34);
 		}
-		button(g, 10, y + 175, 30, 14, "<", 0xFF2B3A55, () -> listPage--);
-		center(g, (p + 1) + " / " + pages, W / 2, y + 178, 0xFF9FB3D1);
-		button(g, W - 40, y + 175, 30, 14, ">", 0xFF2B3A55, () -> listPage++);
+		if (pages > 1) {
+			button(g, 14, y + 156, 22, 13, "<", 0xFF9AA0AA, () -> listPage--);
+			center(g, (p + 1) + " / " + pages, W / 2, y + 159, 0xFF000000);
+			button(g, W - 36, y + 156, 22, 13, ">", 0xFF9AA0AA, () -> listPage++);
+		}
+	}
+
+	private void storeDetail(GuiGraphicsExtractor g, int y) {
+		String app = storeDetail;
+		AppIcons.App info = AppIcons.ALL.get(app);
+		dark(g, "< Geri", 11, y + 2, 0xFF007AFF);
+		hit(8, y, 44, 13, () -> storeDetail = null);
+		AppIcons.draw(g, app, 11, y + 16, 34);
+		dark(g, app, 50, y + 19, 0xFF000000);
+		dark(g, "Deprem Stüdyo", 50, y + 30, 0xFF70747C);
+		storeButton(g, app, 50, y + 42, 50);
+		dark(g, info.kind() + " • 4." + (app.length() % 5 + 4) + " ★ • " + (app.length() * 3) + " MB",
+				11, y + 62, 0xFF70747C);
+		dark(g, info.about(), 11, y + 76, 0xFF000000);
+		// Onizleme resimleri
+		g.fill(11, y + 92, 67, y + 150, info.back());
+		AppIcons.draw(g, app, 19, y + 100, 40);
+		g.fill(73, y + 92, 129, y + 150, 0xFF0B1424);
+		AppIcons.draw(g, app, 90, y + 98, 22);
+		center(g, app, 101, y + 126, 0xFFFFFFFF);
+		if (PhoneData.installed.contains(app)) {
+			button(g, 40, y + 154, 60, 14, "Kaldır", 0xFFB02838, () -> {
+				PhoneData.installed.remove(app);
+				PhoneData.save();
+			});
+		}
 	}
 
 	private void pageCase(GuiGraphicsExtractor g, int y) {
@@ -903,7 +969,7 @@ public class PhoneScreen extends Screen {
 		g.fill(24, 24, W - 24, 108, 0xFF9DBB6A);
 		center(g, "NOKIA 3310", W / 2, 14, 0xFF101A30);
 		int ink = 0xFF1E2A12;
-		if (PhoneData.broken) {
+		if (broken) {
 			ctrDark(g, "Ekran kırık!", 50, ink);
 			ctrDark(g, "tamir et", 64, ink);
 		} else if (nokiaSnake && snake != null) {
@@ -922,7 +988,6 @@ public class PhoneScreen extends Screen {
 			} else {
 				ctrDark(g, "Deprem yok", 72, ink);
 			}
-			ctrDark(g, "0: Modeller", 94, ink);
 		}
 		String[] keys = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"};
 		for (int i = 0; i < keys.length; i++) {
@@ -948,9 +1013,6 @@ public class PhoneScreen extends Screen {
 		} else if (k.equals("1")) {
 			snake = new SnakeGame(14, 11);
 			nokiaSnake = true;
-		} else if (k.equals("0")) {
-			brand = 3;
-			go(Page.MODELS);
 		} else {
 			nokiaSnake = false;
 		}
@@ -999,15 +1061,19 @@ public class PhoneScreen extends Screen {
 		g.fill(x + w / 2, y, x + w, y + h, b);
 	}
 
-	private void center(GuiGraphicsExtractor g, String s, int cx, int y, int argb) {
+	net.minecraft.client.gui.Font font() {
+		return this.font;
+	}
+
+	void center(GuiGraphicsExtractor g, String s, int cx, int y, int argb) {
 		g.text(this.font, s, cx - this.font.width(s) / 2, y, argb, false);
 	}
 
-	private void hit(int x, int y, int w, int h, Runnable action) {
+	void hit(int x, int y, int w, int h, Runnable action) {
 		hits.add(new Hit(x, y, w, h, action));
 	}
 
-	private void button(GuiGraphicsExtractor g, int x, int y, int w, int h, String label, int back, Runnable action) {
+	void button(GuiGraphicsExtractor g, int x, int y, int w, int h, String label, int back, Runnable action) {
 		g.fill(x, y, x + w, y + h, back);
 		String s = label;
 		while (s.length() > 1 && this.font.width(s) > w - 2) {
@@ -1023,7 +1089,7 @@ public class PhoneScreen extends Screen {
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		double lx = (event.x() - ox) / scale;
 		double ly = (event.y() - oy) / scale;
-		if (page == Page.PAINT && !PhoneData.broken) {
+		if (page == Page.PAINT && !broken) {
 			paintAt(lx, ly);
 		}
 		for (int i = hits.size() - 1; i >= 0; i--) {
@@ -1038,7 +1104,7 @@ public class PhoneScreen extends Screen {
 
 	@Override
 	public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
-		if (page == Page.PAINT && !PhoneData.broken) {
+		if (page == Page.PAINT && !broken) {
 			paintAt((event.x() - ox) / scale, (event.y() - oy) / scale);
 			return true;
 		}
@@ -1057,6 +1123,10 @@ public class PhoneScreen extends Screen {
 			else return super.keyPressed(event);
 			return true;
 		}
+		if (page == Page.STORE && k == 259 && !query.isEmpty()) {
+			query = query.substring(0, query.length() - 1);
+			return true;
+		}
 		if (page == Page.NOTES) {
 			if (k == 259 && !PhoneData.note.isEmpty()) {
 				PhoneData.note = PhoneData.note.substring(0, PhoneData.note.length() - 1);
@@ -1072,6 +1142,12 @@ public class PhoneScreen extends Screen {
 
 	@Override
 	public boolean charTyped(CharacterEvent event) {
+		if (page == Page.STORE && query.length() < 12) {
+			query += event.codepointAsString();
+			storeDetail = null;
+			listPage = 0;
+			return true;
+		}
 		if (page == Page.NOTES && PhoneData.note.length() < 200) {
 			PhoneData.note += event.codepointAsString();
 			return true;
@@ -1086,12 +1162,11 @@ public class PhoneScreen extends Screen {
 	/** Bilgisayardan resim surukleyip birakma. */
 	@Override
 	public void onFilesDrop(List<Path> paths) {
-		if (paths.isEmpty() || PhoneData.broken || page == Page.PIN || page == Page.LOCK) {
+		if (paths.isEmpty() || broken || page == Page.PIN || page == Page.LOCK) {
 			return;
 		}
 		Pic p = Pic.load(paths.get(0), PhoneData.photo.w, PhoneData.photo.h);
 		if (p != null) {
-			PhoneData.closed = false;
 			dropped = p;
 			go(Page.PREVIEW);
 		}

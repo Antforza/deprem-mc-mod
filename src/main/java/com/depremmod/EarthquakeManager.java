@@ -234,7 +234,7 @@ public final class EarthquakeManager {
 	private static boolean hasPhone(ServerPlayer p) {
 		Inventory inv = p.getInventory();
 		for (int i = 0; i < inv.getContainerSize(); i++) {
-			if (inv.getItem(i).is(ModItems.TELEFON)) {
+			if (inv.getItem(i).getItem() instanceof TelefonItem) {
 				return true;
 			}
 		}

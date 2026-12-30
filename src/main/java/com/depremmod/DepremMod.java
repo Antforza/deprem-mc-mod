@@ -28,6 +28,7 @@ public class DepremMod implements ModInitializer {
 		DepremConfig.load();
 		ModSounds.initialize();
 		Guclu.initialize();
+		ModComponents.initialize();
 		ModItems.initialize();
 
 		// Yikim sistemi

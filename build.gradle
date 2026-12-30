@@ -22,12 +22,16 @@ sourceSets {
 		java { exclude '**/ModBlocks.java', '**/AlarmHud.java' }
 		resources {
 			exclude '**/celik_blok*'
+			exclude '**/sounds/alarm.ogg'
 			exclude 'data/minecraft/**'
 		}
 	}
 }
 
 processResources {
+	// Telefon esyalarinin model ve resimleri tek zip icinde durur
+	from(project.zipTree('telefon-kaynak.zip'))
+
 	inputs.property "version", project.version
 
 	filesMatching("fabric.mod.json") {

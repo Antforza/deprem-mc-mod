@@ -34,6 +34,8 @@ public final class DepremConfig {
 	/** Sesli uyarida hangi soz (0-4). */
 	public static int telSoz = 0;
 	public static String telYazi = "DEPREMMM!";
+	/** Kac kez shift + sag tikta telefon kirilsin (0 = hic). */
+	public static int telKirilma = 10;
 	/** Otomatik depremlerde yuzdeler (toplam 100). */
 	public static int hafif = 45;
 	public static int orta = 35;
@@ -67,6 +69,7 @@ public final class DepremConfig {
 			telSoz = Math.min(ModSounds.PHRASES - 1, parse(props.getProperty("telefon_soz"), 0));
 			telUyari = props.getProperty("telefon_uyari", "sesli");
 			telYazi = props.getProperty("telefon_yazi", "DEPREMMM!");
+			telKirilma = Math.min(10000, parse(props.getProperty("telefon_kirilma"), 10));
 			minMinutes = Math.max(1, parse(props.getProperty("min_dakika"), 10));
 			maxMinutes = Math.max(minMinutes, parse(props.getProperty("max_dakika"), 30));
 			hafif = parse(props.getProperty("yuzde_hafif"), 45);
@@ -91,6 +94,7 @@ public final class DepremConfig {
 		props.setProperty("telefon_soz", Integer.toString(telSoz));
 		props.setProperty("telefon_uyari", telUyari);
 		props.setProperty("telefon_yazi", telYazi);
+		props.setProperty("telefon_kirilma", Integer.toString(telKirilma));
 		props.setProperty("min_dakika", Integer.toString(minMinutes));
 		props.setProperty("max_dakika", Integer.toString(maxMinutes));
 		props.setProperty("yuzde_hafif", Integer.toString(hafif));

@@ -14,6 +14,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.server.permissions.Permissions;
 
 import java.util.Random;
@@ -73,8 +74,6 @@ public final class DepremCommand {
 						.then(Commands.literal("dene").executes(DepremCommand::testTsunami)))
 
 				.then(phoneCommand())
-
-				.then(Commands.literal("telefonlar").executes(ctx -> phoneAction(ctx, "modeller", 0)))
 
 				.then(Commands.literal("aralik")
 						.then(Commands.argument("min", IntegerArgumentType.integer(1, 600))
@@ -140,10 +139,10 @@ public final class DepremCommand {
 				.executes(DepremCommand::phoneStatus)
 				.then(Commands.literal("deneme").executes(DepremCommand::phoneTest))
 				.then(Commands.literal("kilif").executes(ctx -> phoneAction(ctx, "kilif", 0)))
-				.then(Commands.literal("tamir").executes(ctx -> phoneAction(ctx, "tamir", 0)))
+				.then(Commands.literal("tamir").executes(DepremCommand::repair))
 				.then(Commands.literal("kirilma")
 						.then(Commands.argument("sayi", IntegerArgumentType.integer(0, 10000))
-								.executes(ctx -> phoneAction(ctx, "kirilma", IntegerArgumentType.getInteger(ctx, "sayi")))))
+								.executes(ctx -> setBreakLimit(ctx, IntegerArgumentType.getInteger(ctx, "sayi")))))
 				.then(Commands.literal("ses")
 						.executes(DepremCommand::phoneStatus)
 						.then(Commands.argument("duzey", IntegerArgumentType.integer(0, 100))
@@ -177,13 +176,27 @@ public final class DepremCommand {
 			return 0;
 		}
 		ServerPlayNetworking.send(player, new PhoneActionPayload(action, value));
-		if (action.equals("tamir")) {
-			return reply(ctx, "Telefon tamir edildi.");
-		}
-		if (action.equals("kirilma")) {
-			return reply(ctx, value > 0 ? "Ekran " + value + " kez shift + sağ tıkta kırılacak." : "Ekran hiç kırılmayacak.");
-		}
 		return 1;
+	}
+
+	private static int setBreakLimit(CommandContext<CommandSourceStack> ctx, int value) {
+		DepremConfig.telKirilma = value;
+		DepremConfig.save();
+		return reply(ctx, value > 0 ? "Telefon " + value + " kez shift + sağ tıkta kırılacak." : "Telefon hiç kırılmayacak.");
+	}
+
+	/** Eldeki telefonu tamir eder. */
+	private static int repair(CommandContext<CommandSourceStack> ctx) {
+		ServerPlayer player = ctx.getSource().getPlayer();
+		if (player == null || !(player.getMainHandItem().getItem() instanceof TelefonItem)) {
+			ctx.getSource().sendFailure(Component.literal("Önce telefonu eline al."));
+			return 0;
+		}
+		ItemStack stack = player.getMainHandItem();
+		stack.remove(ModComponents.KIRIK);
+		stack.remove(ModComponents.KATLI);
+		stack.remove(ModComponents.KATLAMA);
+		return reply(ctx, "Telefon tamir edildi.");
 	}
 
 	private static int setAlertType(CommandContext<CommandSourceStack> ctx, String type) {
