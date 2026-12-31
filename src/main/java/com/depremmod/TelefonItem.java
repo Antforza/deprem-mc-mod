@@ -21,19 +21,19 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 public class TelefonItem extends Item {
 	/** Eski "Deprem Telefonu" icin null. */
-	private final PhoneModels.Model model;
+	private final PhoneModels.Variant variant;
 
 	public TelefonItem(Properties properties) {
 		this(properties, null);
 	}
 
-	public TelefonItem(Properties properties, PhoneModels.Model model) {
+	public TelefonItem(Properties properties, PhoneModels.Variant variant) {
 		super(properties);
-		this.model = model;
+		this.variant = variant;
 	}
 
-	public PhoneModels.Model model() {
-		return model;
+	public PhoneModels.Variant variant() {
+		return variant;
 	}
 
 	/** Bu telefonun ekranini oyuncuda acar. */
@@ -41,7 +41,7 @@ public class TelefonItem extends Item {
 		if (!stack.has(ModComponents.SERI)) {
 			stack.set(ModComponents.SERI, ThreadLocalRandom.current().nextInt(1, Integer.MAX_VALUE));
 		}
-		String name = model != null ? model.name() : "iPhone 18 Pro Max";
+		String name = variant != null ? variant.id() : "iphone_18_pro_max";
 		String broken = stack.has(ModComponents.KIRIK) ? "1" : "0";
 		ServerPlayNetworking.send(player, new PhoneActionPayload(action + "|" + name + "|" + broken,
 				stack.getOrDefault(ModComponents.SERI, 0)));

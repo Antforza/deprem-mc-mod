@@ -12,9 +12,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.server.permissions.Permissions;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
 
 /**
@@ -136,7 +139,18 @@ public final class DepremCommand {
 		return Commands.literal("telefon")
 				.executes(DepremCommand::phoneStatus)
 				.then(Commands.literal("deneme").executes(DepremCommand::phoneTest))
-				.then(Commands.literal("kilif").executes(DepremCommand::openCase))
+				.then(Commands.literal("kilif").executes(DepremCommand::openCase)
+						.then(Commands.argument("telefon", StringArgumentType.greedyString())
+								.suggests((ctx, builder) -> {
+									ServerPlayer player = ctx.getSource().getPlayer();
+									if (player != null) {
+										for (ItemStack stack : phones(player)) {
+											builder.suggest(((TelefonItem) stack.getItem()).variant().name());
+										}
+									}
+									return builder.buildFuture();
+								})
+								.executes(DepremCommand::openCaseByName)))
 				.then(Commands.literal("tamir").executes(DepremCommand::repair))
 				.then(Commands.literal("kirilma")
 						.then(Commands.argument("sayi", IntegerArgumentType.integer(0, 10000))
@@ -167,14 +181,44 @@ public final class DepremCommand {
 								})));
 	}
 
+	/** Envanterdeki (renkli model) telefonlar. */
+	private static List<ItemStack> phones(ServerPlayer player) {
+		List<ItemStack> list = new ArrayList<>();
+		Inventory inv = player.getInventory();
+		for (int i = 0; i < inv.getContainerSize(); i++) {
+			if (inv.getItem(i).getItem() instanceof TelefonItem phone && phone.variant() != null) {
+				list.add(inv.getItem(i));
+			}
+		}
+		return list;
+	}
+
 	private static int openCase(CommandContext<CommandSourceStack> ctx) {
 		ServerPlayer player = ctx.getSource().getPlayer();
 		if (player == null || !(player.getMainHandItem().getItem() instanceof TelefonItem phone)) {
-			ctx.getSource().sendFailure(Component.literal("Önce telefonu eline al."));
+			ctx.getSource().sendFailure(Component.literal("Telefonu eline al ya da adını yaz."));
 			return 0;
 		}
 		phone.open(player, player.getMainHandItem(), "kilif");
 		return 1;
+	}
+
+	/** /deprem telefon kilif <telefonun adi> */
+	private static int openCaseByName(CommandContext<CommandSourceStack> ctx) {
+		ServerPlayer player = ctx.getSource().getPlayer();
+		String name = StringArgumentType.getString(ctx, "telefon").trim();
+		if (player != null) {
+			for (ItemStack stack : phones(player)) {
+				TelefonItem phone = (TelefonItem) stack.getItem();
+				if (phone.variant().name().equalsIgnoreCase(name) || phone.variant().id().equalsIgnoreCase(name)
+						|| phone.variant().model().name().equalsIgnoreCase(name)) {
+					phone.open(player, stack, "kilif");
+					return 1;
+				}
+			}
+		}
+		ctx.getSource().sendFailure(Component.literal("Envanterinde \"" + name + "\" yok."));
+		return 0;
 	}
 
 	private static int setBreakLimit(CommandContext<CommandSourceStack> ctx, int value) {
@@ -220,6 +264,10 @@ public final class DepremCommand {
 		ServerPlayer ref = reference(ctx.getSource());
 		if (ref == null) {
 			ctx.getSource().sendFailure(Component.literal("Oyuncu yok."));
+			return 0;
+		}
+		if (!EarthquakeManager.hasPhone(ref)) {
+			ctx.getSource().sendFailure(Component.literal("Envanterinde sağlam telefon yok."));
 			return 0;
 		}
 		Alarm.clear();

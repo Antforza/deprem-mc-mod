@@ -231,10 +231,10 @@ public final class EarthquakeManager {
 
 	// ---------------------------------------------------------------- telefon
 
-	private static boolean hasPhone(ServerPlayer p) {
+	static boolean hasPhone(ServerPlayer p) {
 		Inventory inv = p.getInventory();
 		for (int i = 0; i < inv.getContainerSize(); i++) {
-			if (inv.getItem(i).getItem() instanceof TelefonItem) {
+			if (inv.getItem(i).getItem() instanceof TelefonItem && !inv.getItem(i).has(ModComponents.KIRIK)) {
 				return true;
 			}
 		}

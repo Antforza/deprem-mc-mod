@@ -65,6 +65,8 @@ public class PhoneScreen extends Screen {
 	private int listPage = 0;
 	private int homePage = 0;
 	private final Model model;
+	/** Telefonun govde rengi. */
+	private final int rgb;
 	private final boolean broken;
 	private final MiniApps mini = new MiniApps(this);
 	private String miniApp = "";
@@ -76,7 +78,7 @@ public class PhoneScreen extends Screen {
 	private String query = "";
 	/** Indirilenler: uygulama -> baslama zamani. */
 	private static final Map<String, Long> INSTALLING = new HashMap<>();
-	private static Model lastModel;
+	private static PhoneModels.Variant lastModel;
 	private int color = 0;
 	private int photoIndex = 0;
 	private Pic shown;
@@ -93,11 +95,12 @@ public class PhoneScreen extends Screen {
 	private final int[] xox = new int[9];
 	private String xoxResult = "";
 
-	private PhoneScreen(Model model, boolean broken, Page start) {
+	private PhoneScreen(PhoneModels.Variant variant, boolean broken, Page start) {
 		super(Component.literal("Telefon"));
-		this.model = model;
+		this.model = variant.model();
+		this.rgb = 0xFF000000 | variant.rgb();
 		this.broken = broken;
-		lastModel = model;
+		lastModel = variant;
 		if (start != null) {
 			page = start;
 		} else if (model.style() == Style.NOKIA) {
@@ -118,7 +121,7 @@ public class PhoneScreen extends Screen {
 			return;
 		}
 		PhoneData.select(serial);
-		Minecraft.getInstance().gui.setScreen(new PhoneScreen(PhoneModels.byName(parts[1]), parts[2].equals("1"),
+		Minecraft.getInstance().gui.setScreen(new PhoneScreen(PhoneModels.variant(parts[1]), parts[2].equals("1"),
 				parts[0].equals("kilif") ? Page.CASE : null));
 	}
 
@@ -191,7 +194,7 @@ public class PhoneScreen extends Screen {
 
 	private void drawPhone(GuiGraphicsExtractor g) {
 		Model m = model();
-		drawCase(g, PhoneData.kase, 0, 0, W, H, bodyColor(m));
+		shell(g, m);
 		boolean homeButton = m.style() == Style.HOME;
 		int top = homeButton ? 22 : 6;
 		int bottom = homeButton ? H - 24 : H - 6;
@@ -201,7 +204,7 @@ public class PhoneScreen extends Screen {
 			drawCracks(g, top, bottom);
 		} else {
 			g.text(this.font, time(), 10, top + 4, 0xFFFFFFFF, false);
-			g.text(this.font, "▮▮▮", W - 28, top + 4, 0xFFFFFFFF, false);
+			statusIcons(g, top + 4);
 			drawPage(g, top + 16);
 			// Alt cubuk: ana ekrana don
 			if (page != Page.LOCK && page != Page.PIN && page != Page.WELCOME) {
@@ -211,13 +214,24 @@ public class PhoneScreen extends Screen {
 		}
 		// Ust kisim: model tipine gore
 		switch (m.style()) {
-			case NOTCH -> g.fill(W / 2 - 24, top, W / 2 + 24, top + 9, 0xFF000000);
-			case ISLAND -> g.fill(W / 2 - 18, top + 3, W / 2 + 18, top + 12, 0xFF000000);
-			case PUNCH -> g.fill(W / 2 - 3, top + 3, W / 2 + 3, top + 9, 0xFF000000);
+			case NOTCH -> {
+				rounded(g, W / 2 - 24, top - 4, 48, 13, 4, 0xFF000000);
+				g.fill(W / 2 - 10, top + 2, W / 2 + 4, top + 4, 0xFF202228);
+				circle(g, W / 2 + 13, top + 3, 2, 0xFF1C2A4A);
+			}
+			case ISLAND -> {
+				rounded(g, W / 2 - 19, top + 3, 38, 10, 5, 0xFF000000);
+				circle(g, W / 2 + 12, top + 8, 2, 0xFF1C2A4A);
+			}
+			case PUNCH -> {
+				circle(g, W / 2, top + 7, 4, 0xFF000000);
+				circle(g, W / 2, top + 7, 2, 0xFF1C2A4A);
+			}
 			case HOME -> {
-				g.fill(W / 2 - 14, 10, W / 2 + 14, 13, 0xFF000000);
-				g.fill(W / 2 - 8, H - 19, W / 2 + 8, H - 5, 0xFF666A75);
-				g.fill(W / 2 - 6, H - 17, W / 2 + 6, H - 7, 0xFF15171C);
+				rounded(g, W / 2 - 14, 12, 28, 4, 2, 0xFF303238);
+				circle(g, W / 2 - 22, 14, 2, 0xFF1C2A4A);
+				circle(g, W / 2, H - 14, 9, 0xFFB8BCC4);
+				circle(g, W / 2, H - 14, 7, 0xFF101114);
 				hit(W / 2 - 10, H - 21, 20, 18, () -> go(Page.HOME));
 			}
 			case FLIP -> g.fill(6, H / 2, W - 6, H / 2 + 1, 0x40FFFFFF);
@@ -226,16 +240,76 @@ public class PhoneScreen extends Screen {
 		}
 	}
 
+	private static void circle(GuiGraphicsExtractor g, int cx, int cy, int r, int argb) {
+		for (int dy = -r; dy <= r; dy++) {
+			int dx = (int) Math.round(Math.sqrt(r * r - dy * dy));
+			g.fill(cx - dx, cy + dy, cx + dx, cy + dy + 1, argb);
+		}
+	}
+
+	private static void rounded(GuiGraphicsExtractor g, int x, int y, int w, int h, int r, int argb) {
+		for (int i = 0; i < r; i++) {
+			int inset = r - (int) Math.round(Math.sqrt(r * r - (r - i - 0.5) * (r - i - 0.5)));
+			g.fill(x + inset, y + i, x + w - inset, y + i + 1, argb);
+			g.fill(x + inset, y + h - i - 1, x + w - inset, y + h - i, argb);
+		}
+		g.fill(x, y + r, x + w, y + h - r, argb);
+	}
+
+	private static int shade(int argb, float f) {
+		int r = Math.min(255, (int) ((argb >> 16 & 255) * f));
+		int gr = Math.min(255, (int) ((argb >> 8 & 255) * f));
+		int b = Math.min(255, (int) ((argb & 255) * f));
+		return 0xFF000000 | r << 16 | gr << 8 | b;
+	}
+
+	/** Govde: yan tuslar, metal cerceve ve arka yuz / kilif. */
+	private void shell(GuiGraphicsExtractor g, Model m) {
+		int body = rgb;
+		g.fill(-2, 46, 1, 62, shade(body, 0.7f));
+		g.fill(-2, 68, 1, 92, shade(body, 0.7f));
+		g.fill(-2, 96, 1, 120, shade(body, 0.7f));
+		g.fill(W - 1, 74, W + 2, 108, shade(body, 0.7f));
+		rounded(g, 0, 0, W, H, 14, shade(body, 0.55f));
+		rounded(g, 1, 1, W - 2, H - 2, 13, shade(body, 1.3f));
+		rounded(g, 2, 2, W - 4, H - 4, 12, body);
+		if (PhoneData.kase.equals("yok")) {
+			rounded(g, 4, 4, W - 8, H - 8, 9, page == Page.BACK ? body : 0xFF050506);
+		} else {
+			drawCase(g, PhoneData.kase, 4, 4, W - 8, H - 8, body);
+		}
+		// Alt: sarj girisi
+		g.fill(W / 2 - 9, H - 3, W / 2 + 9, H - 1, 0xFF15171C);
+	}
+
+	private void statusIcons(GuiGraphicsExtractor g, int y) {
+		for (int i = 0; i < 4; i++) {
+			g.fill(W - 46 + i * 3, y + 6 - i * 2, W - 44 + i * 3, y + 7, 0xFFFFFFFF);
+		}
+		g.fill(W - 30, y, W - 14, y + 7, 0xFFFFFFFF);
+		g.fill(W - 29, y + 1, W - 15, y + 6, 0xFF0B1424);
+		g.fill(W - 28, y + 2, W - 19, y + 5, 0xFF55DD55);
+		g.fill(W - 14, y + 2, W - 12, y + 5, 0xFFFFFFFF);
+	}
+
 	private void lens(GuiGraphicsExtractor g, int x, int y, int size) {
-		g.fill(x + 2, y, x + size - 2, y + size, 0xFF9A9CA4);
-		g.fill(x, y + 2, x + size, y + size - 2, 0xFF9A9CA4);
-		g.fill(x + 2, y + 2, x + size - 2, y + size - 2, 0xFF05070C);
-		g.fill(x + size / 2 - 2, y + size / 2 - 2, x + size / 2, y + size / 2, 0xFF3A5A9A);
+		int r = size / 2;
+		int cx = x + r;
+		int cy = y + r;
+		circle(g, cx, cy, r, 0xFFC4C7CE);
+		circle(g, cx, cy, r - 2, 0xFF2A2C32);
+		circle(g, cx, cy, r - 4, 0xFF05070C);
+		circle(g, cx, cy, Math.max(2, r - 7), 0xFF142650);
+		circle(g, cx - r / 4, cy - r / 4, Math.max(1, r / 6), 0xFFBFD4FF);
 	}
 
 	/** Telefonun arkasi: kilif + modele gore kamera duzeni. */
 	private void drawBack(GuiGraphicsExtractor g, Model m) {
-		drawCase(g, PhoneData.kase, 0, 0, W, H, bodyColor(m));
+		shell(g, m);
+		// Camdaki parlama
+		for (int i = 0; i < 5; i++) {
+			g.fill(16 + i * 7, 6, 22 + i * 7, H - 6, (0x20 - i * 5) << 24 | 0xFFFFFF);
+		}
 		int dark = 0xE0202228;
 		switch (PhoneModels.camera(m)) {
 			case 0 -> {
@@ -243,26 +317,29 @@ public class PhoneScreen extends Screen {
 				g.fill(40, 19, 46, 25, 0xFFFFF0B0);
 			}
 			case 1 -> {
-				g.fill(10, 10, 36, 62, dark);
+				rounded(g, 10, 10, 26, 52, 12, dark);
 				lens(g, 13, 13, 20);
 				lens(g, 13, 39, 20);
 				g.fill(42, 32, 48, 38, 0xFFFFF0B0);
 			}
 			case 2 -> {
-				g.fill(8, 8, 72, 72, dark);
+				rounded(g, 8, 8, 64, 64, 14, dark);
 				lens(g, 12, 12, 26);
 				lens(g, 12, 42, 26);
 				lens(g, 42, 27, 26);
 				g.fill(52, 14, 58, 20, 0xFFFFF0B0);
 			}
 			case 3 -> {
-				g.fill(6, 10, W - 6, 58, dark);
+				rounded(g, 6, 8, W - 12, 52, 14, dark);
 				lens(g, 14, 20, 26);
-				if (!m.name().endsWith("Air")) {
-					lens(g, 44, 14, 20);
-					lens(g, 44, 36, 20);
-				}
-				g.fill(W - 24, 30, W - 16, 38, 0xFFFFF0B0);
+				lens(g, 44, 14, 20);
+				lens(g, 44, 36, 20);
+				circle(g, W - 20, 34, 4, 0xFFFFF0B0);
+			}
+			case 9 -> {
+				rounded(g, 8, 10, W - 16, 36, 16, dark);
+				lens(g, 14, 14, 28);
+				circle(g, W - 24, 28, 4, 0xFFFFF0B0);
 			}
 			case 4 -> {
 				lens(g, 14, 12, 22);
@@ -278,8 +355,7 @@ public class PhoneScreen extends Screen {
 				lens(g, 38, H / 2 - 30, 20);
 			}
 			case 6 -> {
-				g.fill(46, 14, 94, 62, dark);
-				g.fill(52, 10, 88, 66, dark);
+				circle(g, 71, 38, 29, dark);
 				lens(g, 52, 20, 18);
 				lens(g, 72, 20, 18);
 				lens(g, 62, 40, 18);
@@ -777,7 +853,7 @@ public class PhoneScreen extends Screen {
 			if (c.equals(PhoneData.kase)) {
 				g.fill(x, iy - 2, x + 38, iy + 30, 0xFFFFFF55);
 			}
-			drawCase(g, c, x + 9, iy, 20, 28, 0xFF2B2B2E);
+			drawCase(g, c, x + 9, iy, 20, 28, rgb);
 			center(g, CASE_NAMES[i].length() > 7 ? CASE_NAMES[i].substring(0, 7) : CASE_NAMES[i],
 					x + 19, iy + 31, 0xFFFFFFFF);
 			hit(x, iy, 38, 39, () -> {
@@ -1043,7 +1119,7 @@ public class PhoneScreen extends Screen {
 	// ------------------------------------------------------------ Nokia 3310
 
 	private void drawNokia(GuiGraphicsExtractor g) {
-		drawCase(g, PhoneData.kase, 10, 0, W - 20, H, 0xFF1F2F55);
+		drawCase(g, PhoneData.kase, 10, 0, W - 20, H, rgb);
 		g.fill(20, 14, W - 20, 118, 0xFF8A93A8);
 		g.fill(24, 24, W - 24, 108, 0xFF9DBB6A);
 		center(g, "NOKIA 3310", W / 2, 14, 0xFF101A30);
@@ -1101,14 +1177,6 @@ public class PhoneScreen extends Screen {
 
 	private static String time() {
 		return LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"));
-	}
-
-	private static int bodyColor(Model m) {
-		return switch (m.brand()) {
-			case "Samsung" -> 0xFF1C2333;
-			case "Redmi" -> 0xFF23303A;
-			default -> 0xFF2B2B2E;
-		};
 	}
 
 	/** Kilif deseni (logo ve arma yok, sadece renkler). */

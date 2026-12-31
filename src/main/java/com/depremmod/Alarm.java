@@ -35,7 +35,7 @@ public final class Alarm {
 	public static void tick() {
 		for (int i = RINGS.size() - 1; i >= 0; i--) {
 			Ring r = RINGS.get(i);
-			if (r.player.isRemoved()) {
+			if (r.player.isRemoved() || !EarthquakeManager.hasPhone(r.player)) {
 				RINGS.remove(i);
 				continue;
 			}

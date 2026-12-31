@@ -27,13 +27,13 @@ public final class ModItems {
 			ResourceKey.create(Registries.ITEM, DepremMod.id("guclendirici")),
 			GuclendiriciItem::new, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
 
-	/** Her model ayri bir esya (deprem:iphone_18_pro_max gibi). */
+	/** Her model ve renk ayri bir esya (deprem:iphone_17_pro_max_turuncu gibi). */
 	public static final List<Item> PHONES = new ArrayList<>();
 
 	static {
-		for (PhoneModels.Model m : PhoneModels.ALL) {
-			PHONES.add(register(ResourceKey.create(Registries.ITEM, DepremMod.id(PhoneModels.slug(m.name()))),
-					p -> new TelefonItem(p, m), new Item.Properties().stacksTo(1)));
+		for (PhoneModels.Variant v : PhoneModels.VARIANTS) {
+			PHONES.add(register(ResourceKey.create(Registries.ITEM, DepremMod.id(v.id())),
+					p -> new TelefonItem(p, v), new Item.Properties().stacksTo(1)));
 		}
 	}
 
