@@ -17,7 +17,6 @@ public class DepremClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		// Telefon sag tiklaninca uygulama ekrani acilsin
-		TelefonItem.openScreenHook = PhoneScreen::use;
 		ClientPlayNetworking.registerGlobalReceiver(PhoneActionPayload.TYPE, (payload, context) ->
 				PhoneScreen.action(payload.action(), payload.value()));
 

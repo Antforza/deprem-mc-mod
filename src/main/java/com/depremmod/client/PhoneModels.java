@@ -54,6 +54,30 @@ public final class PhoneModels {
 				.replaceAll("[^a-z0-9]+", "_").replaceAll("^_|_$", "");
 	}
 
+	/**
+	 * Arka kamera duzeni: 0 tek, 1 ikili, 2 kare uclu, 3 boydan cikinti, 4 alt alta uclu,
+	 * 5 katlanan (flip), 6 yuvarlak, 7 yok, 8 ortada tek.
+	 */
+	public static int camera(Model m) {
+		String n = m.name();
+		if (m.style() == Style.NOKIA) return 7;
+		if (m.style() == Style.FLIP) return 5;
+		if (m.brand().equals("iPhone")) {
+			if (n.contains("17 Pro") || n.contains("18 Pro") || n.endsWith("Air")) return 3;
+			if (n.contains("Pro")) return 2;
+			if (n.matches("iPhone (X|XS|XS Max|7 Plus|8 Plus|11|12 mini|12|13 mini|13|14|14 Plus|15|15 Plus|16|16 Plus|17|Duo)")) {
+				return 1;
+			}
+			return 0;
+		}
+		if (m.brand().equals("Samsung")) {
+			if (m.style() == Style.HOME || m.style() == Style.FLAT) return 8;
+			return n.startsWith("Galaxy S20") || n.startsWith("Galaxy Note 20") ? 2 : 4;
+		}
+		if (m.style() == Style.FLAT) return 0;
+		return n.matches("Redmi (Note )?([789]|10)( Pro)?") ? 4 : 6;
+	}
+
 	public static Model byName(String name) {
 		for (Model m : ALL) {
 			if (m.name().equals(name)) {

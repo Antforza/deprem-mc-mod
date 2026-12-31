@@ -15,11 +15,16 @@ public final class ModComponents {
 	public static final DataComponentType<Integer> KATLAMA =
 			DataComponentType.<Integer>builder().persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT).build();
 
+	/** Her telefonun seri numarasi: uygulamalar, sifre, kilif bu numaraya kaydedilir. */
+	public static final DataComponentType<Integer> SERI =
+			DataComponentType.<Integer>builder().persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT).build();
+
 	private ModComponents() {}
 
 	public static void initialize() {
 		Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, DepremMod.id("katli"), KATLI);
 		Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, DepremMod.id("kirik"), KIRIK);
 		Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, DepremMod.id("katlama"), KATLAMA);
+		Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, DepremMod.id("seri"), SERI);
 	}
 }

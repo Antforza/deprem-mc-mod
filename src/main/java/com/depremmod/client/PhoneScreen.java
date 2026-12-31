@@ -35,7 +35,7 @@ import java.util.Random;
 public class PhoneScreen extends Screen {
 	public enum Page {
 		WELCOME, LOCK, PIN, SETPIN, HOME, QUAKE, SETTINGS, CAMERA, GALLERY, STORE, CASE, PAINT,
-		PREVIEW, SNAKE, CALC, CLOCK, COMPASS, NOTES, XOX, WEATHER, NOKIA, MINI
+		PREVIEW, SNAKE, CALC, CLOCK, COMPASS, NOTES, XOX, WEATHER, NOKIA, MINI, BACK
 	}
 
 	private record Hit(int x, int y, int w, int h, Runnable action) {}
@@ -70,7 +70,8 @@ public class PhoneScreen extends Screen {
 	private String miniApp = "";
 	private String splashApp = "";
 	private long splashUntil;
-	private int storeTab = 0;
+	private int storeTab = 1;
+	private Page beforeBack = Page.HOME;
 	private String storeDetail;
 	private String query = "";
 	/** Indirilenler: uygulama -> baslama zamani. */
@@ -94,7 +95,6 @@ public class PhoneScreen extends Screen {
 
 	private PhoneScreen(Model model, boolean broken, Page start) {
 		super(Component.literal("Telefon"));
-		PhoneData.load();
 		this.model = model;
 		this.broken = broken;
 		lastModel = model;
@@ -111,22 +111,15 @@ public class PhoneScreen extends Screen {
 		return model;
 	}
 
-	/** Eski Deprem Telefonu (model yok) varsayilan modelle acilir. */
-	private static Model orDefault(Model m) {
-		return m != null ? m : PhoneModels.byName("iPhone 18 Pro Max");
-	}
-
-	/** Telefona sag tik. */
-	public static void use(Model model, boolean broken) {
-		Minecraft.getInstance().gui.setScreen(new PhoneScreen(orDefault(model), broken, null));
-	}
-
-	/** Sunucudaki /deprem komutlarindan gelen istekler. */
-	public static void action(String action, int value) {
-		Minecraft mc = Minecraft.getInstance();
-		if (action.equals("kilif")) {
-			mc.gui.setScreen(new PhoneScreen(orDefault(lastModel), false, Page.CASE));
+	/** Sunucudan: "ac|model|kirik" ya da "kilif|model|kirik", value = telefonun seri numarasi. */
+	public static void action(String action, int serial) {
+		String[] parts = action.split("\\|");
+		if (parts.length < 3) {
+			return;
 		}
+		PhoneData.select(serial);
+		Minecraft.getInstance().gui.setScreen(new PhoneScreen(PhoneModels.byName(parts[1]), parts[2].equals("1"),
+				parts[0].equals("kilif") ? Page.CASE : null));
 	}
 
 	/** Kamera: telefon kapandiktan birkac tick sonra ekran goruntusu alir. */
@@ -150,11 +143,11 @@ public class PhoneScreen extends Screen {
 		} catch (Exception e) {
 			// klasor olusturulamadi
 		}
-		mc.gui.setScreen(new PhoneScreen(orDefault(lastModel), false, Page.GALLERY));
+		mc.gui.setScreen(new PhoneScreen(lastModel, false, Page.GALLERY));
 	}
 
 	private static Path photoDir() {
-		return FabricLoader.getInstance().getConfigDir().resolve("deprem-foto");
+		return FabricLoader.getInstance().getConfigDir().resolve("deprem-foto").resolve(Integer.toString(PhoneData.serial()));
 	}
 
 	// ------------------------------------------------------------ cizim
@@ -176,7 +169,18 @@ public class PhoneScreen extends Screen {
 		g.pose().translate(ox, oy);
 		g.pose().scale(scale, scale);
 		finishInstalls();
-		if (model().style() == Style.NOKIA && page != Page.CASE && page != Page.PAINT
+		// Telefonu cevirip arkasina bak
+		button(g, W + 5, 20, 34, 16, page == Page.BACK ? "Ön" : "Arka", 0xC0203050, () -> {
+			if (page == Page.BACK) {
+				page = beforeBack;
+			} else {
+				beforeBack = page;
+				page = Page.BACK;
+			}
+		});
+		if (page == Page.BACK) {
+			drawBack(g, model());
+		} else if (model().style() == Style.NOKIA && page != Page.CASE && page != Page.PAINT
 				&& page != Page.PREVIEW) {
 			drawNokia(g);
 		} else {
@@ -220,6 +224,77 @@ public class PhoneScreen extends Screen {
 			case FOLD -> g.fill(W / 2, top, W / 2 + 1, bottom, 0x30FFFFFF);
 			default -> { }
 		}
+	}
+
+	private void lens(GuiGraphicsExtractor g, int x, int y, int size) {
+		g.fill(x + 2, y, x + size - 2, y + size, 0xFF9A9CA4);
+		g.fill(x, y + 2, x + size, y + size - 2, 0xFF9A9CA4);
+		g.fill(x + 2, y + 2, x + size - 2, y + size - 2, 0xFF05070C);
+		g.fill(x + size / 2 - 2, y + size / 2 - 2, x + size / 2, y + size / 2, 0xFF3A5A9A);
+	}
+
+	/** Telefonun arkasi: kilif + modele gore kamera duzeni. */
+	private void drawBack(GuiGraphicsExtractor g, Model m) {
+		drawCase(g, PhoneData.kase, 0, 0, W, H, bodyColor(m));
+		int dark = 0xE0202228;
+		switch (PhoneModels.camera(m)) {
+			case 0 -> {
+				lens(g, 14, 12, 20);
+				g.fill(40, 19, 46, 25, 0xFFFFF0B0);
+			}
+			case 1 -> {
+				g.fill(10, 10, 36, 62, dark);
+				lens(g, 13, 13, 20);
+				lens(g, 13, 39, 20);
+				g.fill(42, 32, 48, 38, 0xFFFFF0B0);
+			}
+			case 2 -> {
+				g.fill(8, 8, 72, 72, dark);
+				lens(g, 12, 12, 26);
+				lens(g, 12, 42, 26);
+				lens(g, 42, 27, 26);
+				g.fill(52, 14, 58, 20, 0xFFFFF0B0);
+			}
+			case 3 -> {
+				g.fill(6, 10, W - 6, 58, dark);
+				lens(g, 14, 20, 26);
+				if (!m.name().endsWith("Air")) {
+					lens(g, 44, 14, 20);
+					lens(g, 44, 36, 20);
+				}
+				g.fill(W - 24, 30, W - 16, 38, 0xFFFFF0B0);
+			}
+			case 4 -> {
+				lens(g, 14, 12, 22);
+				lens(g, 14, 38, 22);
+				lens(g, 14, 64, 22);
+				g.fill(44, 20, 50, 26, 0xFFFFF0B0);
+			}
+			case 5 -> {
+				g.fill(12, H / 2 - 74, W - 12, H / 2 - 6, 0xFF000000);
+				center(g, time(), W / 2, H / 2 - 46, 0xFFFFFFFF);
+				g.fill(6, H / 2, W - 6, H / 2 + 3, 0x80FFFFFF);
+				lens(g, 14, H / 2 - 30, 20);
+				lens(g, 38, H / 2 - 30, 20);
+			}
+			case 6 -> {
+				g.fill(46, 14, 94, 62, dark);
+				g.fill(52, 10, 88, 66, dark);
+				lens(g, 52, 20, 18);
+				lens(g, 72, 20, 18);
+				lens(g, 62, 40, 18);
+			}
+			case 7 -> {
+				g.fill(24, 30, W - 24, 34, 0xFF9AA0B4);
+				g.fill(22, 60, W - 22, H - 20, 0x30FFFFFF);
+			}
+			default -> {
+				lens(g, W / 2 - 13, 18, 26);
+				g.fill(W / 2 + 20, 28, W / 2 + 26, 34, 0xFFFFF0B0);
+			}
+		}
+		g.fill(14, H - 34, W - 14, H - 20, 0xA0000000);
+		center(g, m.name().replace("Galaxy ", ""), W / 2, H - 31, 0xFFFFFFFF);
 	}
 
 	private void drawCracks(GuiGraphicsExtractor g, int top, int bottom) {
@@ -297,7 +372,7 @@ public class PhoneScreen extends Screen {
 		center(g, time(), W / 2, y + 20, 0xFFFFFFFF);
 		center(g, LocalDate.now().format(DateTimeFormatter.ofPattern("dd.MM.yyyy")), W / 2, y + 34, 0xFF9FB3D1);
 		List<QuakeHistory.Entry> all = QuakeHistory.all();
-		if (!all.isEmpty() && System.currentTimeMillis() - all.get(0).timeMillis() < 300_000L) {
+		if (PhoneData.installed.contains("Deprem") && !all.isEmpty() && System.currentTimeMillis() - all.get(0).timeMillis() < 300_000L) {
 			QuakeHistory.Entry e = all.get(0);
 			g.fill(12, y + 56, W - 12, y + 92, 0xFFB02828);
 			center(g, "Deprem bildirimi", W / 2, y + 62, 0xFFFFFFFF);
@@ -368,7 +443,8 @@ public class PhoneScreen extends Screen {
 				g.fill(6, y - 2 + i * 16, W - 6, y + 14 + i * 16, 0xFF000000 | r << 16 | 40 << 8 | b);
 			}
 		}
-		List<String> apps = new ArrayList<>(Arrays.asList("Deprem", "Kamera", "Galeri", "Ayarlar", "Mağaza", "Kılıf"));
+		// Yeni telefonda sadece magaza ve ayarlar var
+		List<String> apps = new ArrayList<>(Arrays.asList("Mağaza", "Ayarlar"));
 		apps.addAll(PhoneData.installed);
 		int pages = (apps.size() + 11) / 12;
 		int p = Math.floorMod(homePage, pages);
@@ -566,8 +642,10 @@ public class PhoneScreen extends Screen {
 		Iterator<Map.Entry<String, Long>> it = INSTALLING.entrySet().iterator();
 		while (it.hasNext()) {
 			Map.Entry<String, Long> e = it.next();
-			if (System.currentTimeMillis() - e.getValue() >= 2500L) {
-				PhoneData.installed.add(e.getKey());
+			String[] key = e.getKey().split(":", 2);
+			// Indirme yalnizca baslatildigi telefona iner
+			if (Integer.parseInt(key[0]) == PhoneData.serial() && System.currentTimeMillis() - e.getValue() >= 2500L) {
+				PhoneData.installed.add(key[1]);
 				PhoneData.save();
 				it.remove();
 			}
@@ -576,7 +654,8 @@ public class PhoneScreen extends Screen {
 
 	private void storeButton(GuiGraphicsExtractor g, String app, int x, int y, int w) {
 		boolean apple = model().brand().equals("iPhone");
-		Long start = INSTALLING.get(app);
+		String key = PhoneData.serial() + ":" + app;
+		Long start = INSTALLING.get(key);
 		if (start != null) {
 			int percent = (int) Math.min(99, (System.currentTimeMillis() - start) / 25);
 			g.fill(x, y, x + w, y + 13, 0xFFD8DCE4);
@@ -597,7 +676,7 @@ public class PhoneScreen extends Screen {
 			if (PhoneData.installed.contains(app)) {
 				openApp(app);
 			} else {
-				INSTALLING.put(app, System.currentTimeMillis());
+				INSTALLING.put(key, System.currentTimeMillis());
 			}
 		});
 	}

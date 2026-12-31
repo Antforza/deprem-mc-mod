@@ -1,13 +1,11 @@
 package com.depremmod;
 
-import com.depremmod.net.PhoneActionPayload;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -138,7 +136,7 @@ public final class DepremCommand {
 		return Commands.literal("telefon")
 				.executes(DepremCommand::phoneStatus)
 				.then(Commands.literal("deneme").executes(DepremCommand::phoneTest))
-				.then(Commands.literal("kilif").executes(ctx -> phoneAction(ctx, "kilif", 0)))
+				.then(Commands.literal("kilif").executes(DepremCommand::openCase))
 				.then(Commands.literal("tamir").executes(DepremCommand::repair))
 				.then(Commands.literal("kirilma")
 						.then(Commands.argument("sayi", IntegerArgumentType.integer(0, 10000))
@@ -169,13 +167,13 @@ public final class DepremCommand {
 								})));
 	}
 
-	private static int phoneAction(CommandContext<CommandSourceStack> ctx, String action, int value) {
+	private static int openCase(CommandContext<CommandSourceStack> ctx) {
 		ServerPlayer player = ctx.getSource().getPlayer();
-		if (player == null) {
-			ctx.getSource().sendFailure(Component.literal("Oyuncu yok."));
+		if (player == null || !(player.getMainHandItem().getItem() instanceof TelefonItem phone)) {
+			ctx.getSource().sendFailure(Component.literal("Önce telefonu eline al."));
 			return 0;
 		}
-		ServerPlayNetworking.send(player, new PhoneActionPayload(action, value));
+		phone.open(player, player.getMainHandItem(), "kilif");
 		return 1;
 	}
 

@@ -1,6 +1,9 @@
 package com.depremmod;
 
 import com.depremmod.client.PhoneModels;
+import com.depremmod.net.PhoneActionPayload;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
@@ -10,16 +13,13 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
-import java.util.function.BiConsumer;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Telefon. Sag tik: (istemcide) telefon ekrani. Shift + sag tik: katlanabilenler katlanir,
  * digerlerinin ekrani kapanir. Cok yapilirsa ekran kirilir.
  */
 public class TelefonItem extends Item {
-	/** DepremClient tarafindan ayarlanir: (model, kirik mi). */
-	public static BiConsumer<PhoneModels.Model, Boolean> openScreenHook = (model, broken) -> {};
-
 	/** Eski "Deprem Telefonu" icin null. */
 	private final PhoneModels.Model model;
 
@@ -36,18 +36,26 @@ public class TelefonItem extends Item {
 		return model;
 	}
 
+	/** Bu telefonun ekranini oyuncuda acar. */
+	public void open(ServerPlayer player, ItemStack stack, String action) {
+		if (!stack.has(ModComponents.SERI)) {
+			stack.set(ModComponents.SERI, ThreadLocalRandom.current().nextInt(1, Integer.MAX_VALUE));
+		}
+		String name = model != null ? model.name() : "iPhone 18 Pro Max";
+		String broken = stack.has(ModComponents.KIRIK) ? "1" : "0";
+		ServerPlayNetworking.send(player, new PhoneActionPayload(action + "|" + name + "|" + broken,
+				stack.getOrDefault(ModComponents.SERI, 0)));
+	}
+
 	@Override
 	public InteractionResult use(Level level, Player player, InteractionHand hand) {
-		ItemStack stack = player.getItemInHand(hand);
-		boolean sneaking = player.isShiftKeyDown();
-		if (level.isClientSide()) {
-			if (!sneaking) {
-				openScreenHook.accept(model, stack.has(ModComponents.KIRIK));
-			}
+		if (level.isClientSide() || !(player instanceof ServerPlayer owner)) {
 			return InteractionResult.SUCCESS;
 		}
-		if (!sneaking) {
+		ItemStack stack = player.getItemInHand(hand);
+		if (!player.isShiftKeyDown()) {
 			stack.remove(ModComponents.KATLI);
+			open(owner, stack, "ac");
 			return InteractionResult.SUCCESS;
 		}
 		if (stack.has(ModComponents.KIRIK)) {

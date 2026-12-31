@@ -22,19 +22,32 @@ public final class PhoneData {
 	public static final Pic paint = new Pic(32, 56);
 	public static final Pic photo = new Pic(40, 72);
 
-	private static boolean loaded;
+	/** Su an acik olan telefonun seri numarasi. */
+	private static int serial = -1;
 
 	private PhoneData() {}
 
 	private static Path file() {
-		return FabricLoader.getInstance().getConfigDir().resolve("deprem-telefon.properties");
+		return FabricLoader.getInstance().getConfigDir().resolve("deprem-telefonlar").resolve(serial + ".properties");
 	}
 
-	public static void load() {
-		if (loaded) {
+	public static int serial() {
+		return serial;
+	}
+
+	/** Telefon degisince onun kendi bilgileri yuklenir; yeni telefon bostur. */
+	public static void select(int id) {
+		if (id == serial) {
 			return;
 		}
-		loaded = true;
+		serial = id;
+		kase = "yok";
+		pin = "";
+		note = "";
+		installed.clear();
+		setupDone = false;
+		java.util.Arrays.fill(paint.px, 0xFFFFFFFF);
+		java.util.Arrays.fill(photo.px, 0xFFFFFFFF);
 		if (!Files.exists(file())) {
 			return;
 		}
@@ -66,6 +79,11 @@ public final class PhoneData {
 		p.setProperty("kurulum", Boolean.toString(setupDone));
 		p.setProperty("paint", paint.encode());
 		p.setProperty("foto", photo.encode());
+		try {
+			Files.createDirectories(file().getParent());
+		} catch (IOException e) {
+			return;
+		}
 		try (Writer w = Files.newBufferedWriter(file(), StandardCharsets.UTF_8)) {
 			p.store(w, "Deprem telefonu");
 		} catch (IOException e) {
