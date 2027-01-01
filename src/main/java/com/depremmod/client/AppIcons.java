@@ -22,8 +22,7 @@ public final class AppIcons {
 		add("Galeri", 0xFFC07820, 0xFFFFFFFF, "########/#....#.#/#....#.#/#..#...#/#.###..#/#####.##/########/########", "Araç", "Fotoğraflarına bak.");
 		add("Ayarlar", 0xFF607090, 0xFFFFFFFF, "...##.../.######./.##..##./###..###/###..###/.##..##./.######./...##...", "", "");
 		add("Mağaza", 0xFF2070E0, 0xFFFFFFFF, "..####../..#..#../########/##....##/##.##.##/##....##/########/########", "", "");
-		add("Kılıf", 0xFF9040C0, 0xFFFFFFFF, ".######./.#...##./.#...##./.#....#./.#....#./.#....#./.#....#./.######.", "Araç", "Telefonuna kılıf seç.");
-		// Magazadan yuklenenler
+				// Magazadan yuklenenler
 		add("Yılan", 0xFF1E7A34, 0xFFC8FF9A, "......../.#####../.#...#../.....#../..####../..#...../..#####./......#.", "Oyun", "Yem topla, kendine çarpma.");
 		add("XOX", 0xFF30506E, 0xFFFFFFFF, "#.#..##./.#..#..#/#.#..##./......../.##..#.#/#..#..#./.##..#.#/........", "Oyun", "Üç tane yan yana diz.");
 		add("Hafıza", 0xFF7A3FB0, 0xFFFFE070, "###..###/###..###/###..###/......../###..###/#.#..#.#/###..###/........", "Oyun", "Aynı kartları eşleştir.");
@@ -41,6 +40,14 @@ public final class AppIcons {
 		add("Takvim", 0xFFD84040, 0xFFFFFFFF, ".#....#./########/########/#.#.#.##/########/#.#.#.##/########/........", "Araç", "Aylık takvim.");
 		add("Sayaç", 0xFF356A2A, 0xFFFFFFFF, "...##.../...##.../.######./.######./...##.../...##.../......../.######.", "Araç", "Say, sıfırla.");
 		add("Fener", 0xFF303038, 0xFFFFF080, ".######./.######./..####../...##.../...##.../...##.../...##.../...##...", "Araç", "Ekranı bembeyaz yapar.");
+	}
+
+	static {
+		Arcade.register();
+	}
+
+	static void extra(String name, int back, int ink, String art, String kind, String about) {
+		ALL.put(name, new App(back, ink, art, kind, about));
 	}
 
 	private AppIcons() {}

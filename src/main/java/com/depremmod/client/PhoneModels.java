@@ -7,12 +7,55 @@ import java.util.List;
 
 /** Telefon modelleri. Cizimler basit, genel govde sekilleridir. */
 public final class PhoneModels {
-	public enum Style { HOME, FLAT, NOTCH, ISLAND, PUNCH, FLIP, FOLD, NOKIA }
+	public enum Style { HOME, FLAT, NOTCH, ISLAND, PUNCH, FLIP, FOLD, NOKIA, KEYS, DROP }
 
 	public record Model(String brand, String name, Style style) {}
 
 	public static final String[] BRANDS = {"iPhone", "Samsung", "Redmi", "Nokia"};
 	public static final List<Model> ALL = new ArrayList<>();
+
+	/** Redmi Note serisi: model | ekran tipi | kamera duzeni | renkler (yaklasik). */
+	private static final String[] NOTES = {
+			"Note|KEYS|8|Siyah,Beyaz",
+			"Note 2|KEYS|8|Beyaz,Gri,Mavi,Sarı,Pembe",
+			"Note 3|KEYS|8|Altın,Gümüş,Gri",
+			"Note 4|KEYS|8|Altın,Gri,Siyah,Gümüş",
+			"Note 5|KEYS|0|Siyah,Altın,Mavi,Roze Altın",
+			"Note 5 Pro|FLAT|1|Siyah,Altın,Roze Altın,Mavi,Kırmızı",
+			"Note 6 Pro|NOTCH|1|Siyah,Mavi,Roze Altın,Kırmızı",
+			"Note 7|DROP|1|Siyah,Mavi,Kırmızı",
+			"Note 7 Pro|DROP|1|Siyah,Mavi,Kırmızı",
+			"Note 8|DROP|10|Siyah,Mavi,Beyaz",
+			"Note 8 Pro|DROP|10|Gri,Beyaz,Yeşil,Mavi",
+			"Note 9|PUNCH|10|Gri,Yeşil,Beyaz",
+			"Note 9S|PUNCH|10|Gri,Mavi,Beyaz",
+			"Note 9 Pro|PUNCH|10|Gri,Yeşil,Beyaz",
+			"Note 10|PUNCH|10|Gri,Beyaz,Yeşil",
+			"Note 10S|PUNCH|10|Gri,Mavi,Beyaz",
+			"Note 10 Pro|PUNCH|10|Gri,Buz Mavisi,Bronz",
+			"Note 11|PUNCH|10|Gri,Mavi,Gök Mavisi",
+			"Note 11S|PUNCH|10|Gri,Mavi,Beyaz",
+			"Note 11 Pro|PUNCH|10|Gri,Beyaz,Gök Mavisi",
+			"Note 11 Pro+|PUNCH|2|Gri,Yeşil,Mavi",
+			"Note 12|PUNCH|2|Gri,Buz Mavisi,Nane",
+			"Note 12 Pro|PUNCH|2|Siyah,Beyaz,Mavi",
+			"Note 12 Pro+|PUNCH|2|Siyah,Beyaz,Mavi",
+			"Note 13|PUNCH|2|Siyah,Nane,Beyaz",
+			"Note 13 Pro|PUNCH|2|Siyah,Mor,Yeşil",
+			"Note 13 Pro+|PUNCH|2|Siyah,Mor,Beyaz",
+			"Note 14|PUNCH|2|Siyah,Yeşil,Mor",
+			"Note 14 Pro|PUNCH|2|Siyah,Mavi,Yeşil",
+			"Note 14 Pro+|PUNCH|2|Siyah,Mavi,Mor",
+			"Note 15|PUNCH|1|Siyah,Buz Mavisi,Mor",
+			"Note 15 Pro|PUNCH|1|Siyah,Mavi,Gri",
+			"Note 15 Pro+|PUNCH|1|Siyah,Mavi,Turkuaz",
+			"Note 17|PUNCH|1|Siyah,Beyaz,Mavi",
+			"Note 17 Pro|PUNCH|1|Siyah,Mavi,Mor",
+			"Note 17 Pro Max|PUNCH|1|Siyah,Mavi,Turuncu",
+			"Note 18|PUNCH|1|Beyaz,Mavi",
+			"Note 18 Pro|PUNCH|1|Siyah,Beyaz,Mavi",
+			"Note 18 Pro Max|PUNCH|1|Siyah,Kırmızı,Mavi,Turuncu"
+	};
 
 	private static void add(String brand, String prefix, Style style, String names) {
 		for (String n : names.split(",")) {
@@ -39,11 +82,15 @@ public final class PhoneModels {
 		add("Samsung", "Galaxy ", Style.FLIP, "Z Flip,Z Flip 5G,Z Flip3,Z Flip4,Z Flip5,Z Flip6,Z Flip7,Z Flip7 FE,Z Flip8");
 		add("Samsung", "Galaxy ", Style.FOLD, "Z Fold,Z Fold2,Z Fold3,Z Fold4,Z Fold5,Z Fold6,Z Fold7,Z TriFold,Z Fold8,Z Fold8 Ultra");
 
-		add("Redmi", "Redmi ", Style.FLAT, "1,2,3,4,5,6,Note,Note 2,Note 3,Note 4,Note 5,Note 6 Pro");
-		add("Redmi", "Redmi ", Style.PUNCH, "7,8,9,10,11 Prime,12,13,14C,15,Note 7,Note 7 Pro,Note 8,Note 8 Pro,"
-				+ "Note 9,Note 9 Pro,Note 10,Note 10 Pro,Note 11,Note 11 Pro,Note 12,Note 12 Pro,Note 13,Note 13 Pro,"
-				+ "Note 14,Note 14 Pro,Note 15,Note 15 Pro,Note 15 Pro+,Note 17,Note 17 Pro,Note 17 Pro Max,"
-				+ "Note 18,Note 18 Pro,Note 18 Pro Max");
+		add("Redmi", "Redmi ", Style.FLAT, "1,2,3,4,5,6");
+		add("Redmi", "Redmi ", Style.PUNCH, "7,8,9,10,11 Prime,12,13,14C,15");
+
+		add("Redmi", "Redmi ", Style.PUNCH, "9C,10C,12C,13C,13C 5G,15C,15C 5G,17C");
+
+		for (String row : NOTES) {
+			String[] f = row.split("\\|");
+			ALL.add(new Model("Redmi", "Redmi " + f[0], Style.valueOf(f[1])));
+		}
 
 		ALL.add(new Model("Nokia", "Nokia 3310", Style.NOKIA));
 	}
@@ -206,6 +253,19 @@ public final class PhoneModels {
 		colors("Galaxy Z Fold8", "Grafit,Krem,Lavanta,Fıstık");
 		colors("Galaxy Z Fold8 Ultra", "Grafit,Krem,Mor Gölge,Yeşil Gölge");
 		colors("Nokia 3310", "Lacivert,Gri,Kırmızı,Sarı");
+		colors("Redmi 9C", "Gri,Turuncu,Mavi");
+		colors("Redmi 10C", "Grafit,Mavi,Nane");
+		colors("Redmi 12C", "Grafit,Mavi,Nane,Lavanta");
+		colors("Redmi 13C", "Siyah,Lacivert,Beyaz,Yeşil");
+		colors("Redmi 13C 5G", "Siyah,Yeşil,Gümüş");
+		colors("Redmi 14C", "Siyah,Adaçayı,Mor,Mavi");
+		colors("Redmi 15C", "Siyah,Nane,Mavi,Turuncu");
+		colors("Redmi 15C 5G", "Siyah,Mor,Mavi");
+		colors("Redmi 17C", "Siyah,Kırmızı,Gök Mavisi");
+		for (String row : NOTES) {
+			String[] f = row.split("\\|");
+			colors("Redmi " + f[0], f[3]);
+		}
 		for (Model m : ALL) {
 			// Galaxy A ve Redmi: piyasadaki yaygin renkler (yaklasik)
 			String fallback = m.name().startsWith("Galaxy A") ? "Siyah,Beyaz,Mavi,Lila"
@@ -218,6 +278,12 @@ public final class PhoneModels {
 			}
 		}
 	}
+
+	/** Kilif cesitleri: {kimlik, ad}. */
+	public static final String[][] CASES = {
+			{"seffaf", "Şeffaf"}, {"siyah", "Siyah Silikon"}, {"pembe", "Pembe Silikon"}, {"deri", "Deri"},
+			{"karbon", "Karbon"}, {"zirhli", "Zırhlı"}, {"bjk", "Siyah Beyaz"}, {"gs", "Sarı Kırmızı"},
+			{"fb", "Sarı Lacivert"}, {"ts", "Bordo Mavi"}};
 
 	private PhoneModels() {}
 
@@ -240,7 +306,7 @@ public final class PhoneModels {
 
 	/**
 	 * Arka kamera duzeni: 0 tek, 1 ikili, 2 kare uclu, 3 boydan cikinti, 4 alt alta uclu,
-	 * 5 katlanan (flip), 6 yuvarlak, 7 yok, 8 ortada tek, 9 ince cikintida tek.
+	 * 5 katlanan (flip), 6 yuvarlak, 7 yok, 8 ortada tek, 9 ince cikintida tek, 10 kare dortlu, 11 capraz ikili.
 	 */
 	public static int camera(Model m) {
 		String n = m.name();
@@ -250,7 +316,10 @@ public final class PhoneModels {
 			if (n.endsWith("Air")) return 9;
 			if (n.contains("17 Pro") || n.contains("18 Pro")) return 3;
 			if (n.contains("Pro")) return 2;
-			if (n.matches("iPhone (X|XS|XS Max|7 Plus|8 Plus|11|12 mini|12|13 mini|13|14|14 Plus|15|15 Plus|16|16 Plus|17|Duo)")) {
+			if (n.matches("iPhone (13 mini|13|14|14 Plus|15|15 Plus)")) {
+				return 11;   // capraz ikili
+			}
+			if (n.matches("iPhone (X|XS|XS Max|7 Plus|8 Plus|11|12 mini|12|16|16 Plus|17|Duo)")) {
 				return 1;
 			}
 			return 0;
@@ -259,8 +328,12 @@ public final class PhoneModels {
 			if (m.style() == Style.HOME || m.style() == Style.FLAT) return 8;
 			return n.startsWith("Galaxy S20") || n.startsWith("Galaxy Note 20") ? 2 : 4;
 		}
+		for (String row : NOTES) {
+			String[] f = row.split("\\|");
+			if (n.equals("Redmi " + f[0])) return Integer.parseInt(f[2]);
+		}
 		if (m.style() == Style.FLAT) return 0;
-		return n.matches("Redmi (Note )?([789]|10)( Pro)?") ? 4 : 6;
+		return n.matches("Redmi ([789]|10)") ? 4 : 6;
 	}
 
 	public static Model byName(String name) {

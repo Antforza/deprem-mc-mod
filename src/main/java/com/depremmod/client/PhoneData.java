@@ -15,6 +15,8 @@ import java.util.Set;
 /** Telefonun ayarlari: config/deprem-telefon.properties */
 public final class PhoneData {
 	public static String kase = "yok";
+	/** Duvar kagidi: "", "foto" ya da "paint". */
+	public static String wall = "";
 	public static String pin = "";
 	public static String note = "";
 	public static final Set<String> installed = new LinkedHashSet<>();
@@ -42,6 +44,7 @@ public final class PhoneData {
 		}
 		serial = id;
 		kase = "yok";
+		wall = "";
 		pin = "";
 		note = "";
 		installed.clear();
@@ -54,7 +57,7 @@ public final class PhoneData {
 		Properties p = new Properties();
 		try (Reader r = Files.newBufferedReader(file(), StandardCharsets.UTF_8)) {
 			p.load(r);
-			kase = p.getProperty("kilif", kase);
+			wall = p.getProperty("duvar", "");
 			pin = p.getProperty("sifre", "");
 			note = p.getProperty("not", "");
 			for (String s : p.getProperty("uygulamalar", "").split(",")) {
@@ -72,7 +75,7 @@ public final class PhoneData {
 
 	public static void save() {
 		Properties p = new Properties();
-		p.setProperty("kilif", kase);
+		p.setProperty("duvar", wall);
 		p.setProperty("sifre", pin);
 		p.setProperty("not", note);
 		p.setProperty("uygulamalar", String.join(",", installed));

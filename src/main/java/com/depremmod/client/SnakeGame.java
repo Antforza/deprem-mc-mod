@@ -10,6 +10,9 @@ public final class SnakeGame {
 	public final ArrayDeque<int[]> body = new ArrayDeque<>();
 	public int[] food;
 	public boolean dead;
+	/** Adim suresi (ms) ve duvarlar olduruyor mu. */
+	public long speed = 190L;
+	public boolean walls;
 	private int dx = 1;
 	private int dy = 0;
 	private int ndx = 1;
@@ -38,13 +41,17 @@ public final class SnakeGame {
 
 	public void update() {
 		long now = System.currentTimeMillis();
-		if (dead || now - last < 190L) {
+		if (dead || now - last < speed) {
 			return;
 		}
 		last = now;
 		dx = ndx;
 		dy = ndy;
 		int[] head = body.peekFirst();
+		if (walls && (head[0] + dx < 0 || head[0] + dx >= w || head[1] + dy < 0 || head[1] + dy >= h)) {
+			dead = true;
+			return;
+		}
 		int[] next = {(head[0] + dx + w) % w, (head[1] + dy + h) % h};
 		boolean eat = next[0] == food[0] && next[1] == food[1];
 		if (!eat) {

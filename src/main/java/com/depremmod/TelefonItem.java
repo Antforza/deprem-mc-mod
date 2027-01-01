@@ -43,8 +43,21 @@ public class TelefonItem extends Item {
 		}
 		String name = variant != null ? variant.id() : "iphone_18_pro_max";
 		String broken = stack.has(ModComponents.KIRIK) ? "1" : "0";
-		ServerPlayNetworking.send(player, new PhoneActionPayload(action + "|" + name + "|" + broken,
+		String folded = stack.has(ModComponents.KATLI) ? "1" : "0";
+		String kase = "yok";
+		for (int i = 0; i < ModComponents.KILIFLAR.size(); i++) {
+			if (stack.has(ModComponents.KILIFLAR.get(i))) {
+				kase = PhoneModels.CASES[i][0];
+			}
+		}
+		ServerPlayNetworking.send(player, new PhoneActionPayload(action + "|" + name + "|" + broken + "|" + folded + "|" + kase,
 				stack.getOrDefault(ModComponents.SERI, 0)));
+	}
+
+	/** Katlanabilen telefon mu? (Flip ve Fold katli kalir, digerleri sag tikla uyanir.) */
+	private boolean folds() {
+		return variant != null && (variant.model().style() == PhoneModels.Style.FLIP
+				|| variant.model().style() == PhoneModels.Style.FOLD);
 	}
 
 	@Override
@@ -54,7 +67,9 @@ public class TelefonItem extends Item {
 		}
 		ItemStack stack = player.getItemInHand(hand);
 		if (!player.isShiftKeyDown()) {
-			stack.remove(ModComponents.KATLI);
+			if (!folds()) {
+				stack.remove(ModComponents.KATLI);
+			}
 			open(owner, stack, "ac");
 			return InteractionResult.SUCCESS;
 		}

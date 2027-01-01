@@ -34,7 +34,7 @@ import java.util.Random;
 /** Telefon: kilit ekrani, uygulamalar, magaza, kilif, Paint, Nokia 3310. */
 public class PhoneScreen extends Screen {
 	public enum Page {
-		WELCOME, LOCK, PIN, SETPIN, HOME, QUAKE, SETTINGS, CAMERA, GALLERY, STORE, CASE, PAINT,
+		WELCOME, LOCK, PIN, SETPIN, HOME, QUAKE, SETTINGS, CAMERA, GALLERY, STORE, PAINT,
 		PREVIEW, SNAKE, CALC, CLOCK, COMPASS, NOTES, XOX, WEATHER, NOKIA, MINI, BACK
 	}
 
@@ -43,11 +43,6 @@ public class PhoneScreen extends Screen {
 	// Telefonun mantiksal boyutu; ekrana gore olceklenir
 	private static final int W = 140;
 	private static final int H = 252;
-	private static final String[] CASES = {
-			"yok", "siyah", "beyaz", "kirmizi", "mavi", "pembe", "bjk", "gs", "fb", "ts", "paint", "foto"};
-	private static final String[] CASE_NAMES = {
-			"Kılıfsız", "Siyah", "Beyaz", "Kırmızı", "Mavi", "Pembe", "Beşiktaş", "G.Saray", "F.Bahçe", "Trabzon",
-			"Çizimim", "Fotoğrafım"};
 	private static final int[] PALETTE = {
 			0xFF000000, 0xFFFFFFFF, 0xFFE02020, 0xFFFF9010, 0xFFFFE020, 0xFF20B040,
 			0xFF2070E0, 0xFF101A60, 0xFF7A1030, 0xFFE060B0, 0xFF808080, 0xFF704020};
@@ -67,8 +62,11 @@ public class PhoneScreen extends Screen {
 	private final Model model;
 	/** Telefonun govde rengi. */
 	private final int rgb;
+	/** Esya katli mi (Flip: kapak ekrani, Fold: dar ekran). */
+	private final boolean folded;
 	private final boolean broken;
 	private final MiniApps mini = new MiniApps(this);
+	private final Arcade arcade = new Arcade(this);
 	private String miniApp = "";
 	private String splashApp = "";
 	private long splashUntil;
@@ -79,6 +77,7 @@ public class PhoneScreen extends Screen {
 	/** Indirilenler: uygulama -> baslama zamani. */
 	private static final Map<String, Long> INSTALLING = new HashMap<>();
 	private static PhoneModels.Variant lastModel;
+	private static boolean lastFolded;
 	private int color = 0;
 	private int photoIndex = 0;
 	private Pic shown;
@@ -95,12 +94,13 @@ public class PhoneScreen extends Screen {
 	private final int[] xox = new int[9];
 	private String xoxResult = "";
 
-	private PhoneScreen(PhoneModels.Variant variant, boolean broken, Page start) {
+	private PhoneScreen(PhoneModels.Variant variant, boolean broken, boolean folded, Page start) {
 		super(Component.literal("Telefon"));
 		this.model = variant.model();
 		this.rgb = 0xFF000000 | variant.rgb();
 		this.broken = broken;
 		lastModel = variant;
+		this.folded = folded;
 		if (start != null) {
 			page = start;
 		} else if (model.style() == Style.NOKIA) {
@@ -114,15 +114,25 @@ public class PhoneScreen extends Screen {
 		return model;
 	}
 
-	/** Sunucudan: "ac|model|kirik" ya da "kilif|model|kirik", value = telefonun seri numarasi. */
+	/** Sunucudan: "ac|model|kirik|katli|kilif", value = telefonun seri numarasi. */
 	public static void action(String action, int serial) {
 		String[] parts = action.split("\\|");
-		if (parts.length < 3) {
+		if (parts.length < 5) {
 			return;
 		}
 		PhoneData.select(serial);
-		Minecraft.getInstance().gui.setScreen(new PhoneScreen(PhoneModels.variant(parts[1]), parts[2].equals("1"),
-				parts[0].equals("kilif") ? Page.CASE : null));
+		PhoneData.kase = parts[4];
+		lastFolded = parts[3].equals("1");
+		Minecraft.getInstance().gui.setScreen(
+				new PhoneScreen(PhoneModels.variant(parts[1]), parts[2].equals("1"), lastFolded, null));
+	}
+
+	private boolean wide() {
+		return model.style() == Style.FOLD && !folded;
+	}
+
+	private boolean cover() {
+		return model.style() == Style.FLIP && folded && !broken;
 	}
 
 	/** Kamera: telefon kapandiktan birkac tick sonra ekran goruntusu alir. */
@@ -146,7 +156,7 @@ public class PhoneScreen extends Screen {
 		} catch (Exception e) {
 			// klasor olusturulamadi
 		}
-		mc.gui.setScreen(new PhoneScreen(lastModel, false, Page.GALLERY));
+		mc.gui.setScreen(new PhoneScreen(lastModel, false, lastFolded, Page.GALLERY));
 	}
 
 	private static Path photoDir() {
@@ -164,8 +174,10 @@ public class PhoneScreen extends Screen {
 		super.extractRenderState(g, mouseX, mouseY, delta);
 		hits.clear();
 
-		scale = Math.min(2.0f, Math.min((this.height - 8) / (float) H, (this.width - 8) / (float) W));
-		ox = (this.width - W * scale) / 2f;
+		int total = wide() ? 240 : W;
+		scale = Math.min(2.0f, Math.min((this.height - 8) / (float) H, (this.width - 8) / (float) total));
+		// Acik Fold daha genis: icerik ortada durur
+		ox = (this.width - total * scale) / 2f + (wide() ? 50 * scale : 0);
 		oy = (this.height - H * scale) / 2f;
 
 		g.pose().pushMatrix();
@@ -173,7 +185,7 @@ public class PhoneScreen extends Screen {
 		g.pose().scale(scale, scale);
 		finishInstalls();
 		// Telefonu cevirip arkasina bak
-		button(g, W + 5, 20, 34, 16, page == Page.BACK ? "Ön" : "Arka", 0xC0203050, () -> {
+		button(g, wide() ? W + 55 : W + 5, 20, 34, 16, page == Page.BACK ? "Ön" : "Arka", 0xC0203050, () -> {
 			if (page == Page.BACK) {
 				page = beforeBack;
 			} else {
@@ -181,9 +193,11 @@ public class PhoneScreen extends Screen {
 				page = Page.BACK;
 			}
 		});
-		if (page == Page.BACK) {
+		if (cover() && page != Page.BACK) {
+			drawCover(g);
+		} else if (page == Page.BACK) {
 			drawBack(g, model());
-		} else if (model().style() == Style.NOKIA && page != Page.CASE && page != Page.PAINT
+		} else if (model().style() == Style.NOKIA && page != Page.PAINT
 				&& page != Page.PREVIEW) {
 			drawNokia(g);
 		} else {
@@ -194,11 +208,18 @@ public class PhoneScreen extends Screen {
 
 	private void drawPhone(GuiGraphicsExtractor g) {
 		Model m = model();
-		shell(g, m);
-		boolean homeButton = m.style() == Style.HOME;
+		if (wide()) {
+			drawWide(g);
+		} else {
+			shell(g, m);
+		}
+		boolean homeButton = m.style() == Style.HOME || m.style() == Style.KEYS;
 		int top = homeButton ? 22 : 6;
 		int bottom = homeButton ? H - 24 : H - 6;
-		g.fill(6, top, W - 6, bottom, 0xFF0B1424);
+		g.fill(wide() ? -44 : 6, top, wide() ? W + 44 : W - 6, bottom, 0xFF0B1424);
+		if (wide() && !broken) {
+			drawWidgets(g);
+		}
 
 		if (broken) {
 			drawCracks(g, top, bottom);
@@ -232,6 +253,18 @@ public class PhoneScreen extends Screen {
 				circle(g, W / 2 - 22, 14, 2, 0xFF1C2A4A);
 				circle(g, W / 2, H - 14, 9, 0xFFB8BCC4);
 				circle(g, W / 2, H - 14, 7, 0xFF101114);
+				hit(W / 2 - 10, H - 21, 20, 18, () -> go(Page.HOME));
+			}
+			case DROP -> {
+				rounded(g, W / 2 - 8, top - 2, 16, 12, 6, 0xFF000000);
+				circle(g, W / 2, top + 4, 2, 0xFF1C2A4A);
+			}
+			case KEYS -> {
+				rounded(g, W / 2 - 14, 12, 28, 4, 2, 0xFF303238);
+				circle(g, W / 2 - 22, 14, 2, 0xFF1C2A4A);
+				for (int i = -1; i <= 1; i++) {
+					circle(g, W / 2 + i * 34, H - 14, 2, 0xFF9A9CA4);
+				}
 				hit(W / 2 - 10, H - 21, 20, 18, () -> go(Page.HOME));
 			}
 			case FLIP -> g.fill(6, H / 2, W - 6, H / 2 + 1, 0x40FFFFFF);
@@ -336,6 +369,14 @@ public class PhoneScreen extends Screen {
 				lens(g, 44, 36, 20);
 				circle(g, W - 20, 34, 4, 0xFFFFF0B0);
 			}
+			case 10 -> {
+				rounded(g, 8, 8, 62, 62, 14, dark);
+				lens(g, 13, 13, 24);
+				lens(g, 41, 13, 24);
+				lens(g, 13, 41, 24);
+				lens(g, 41, 41, 24);
+				circle(g, 80, 18, 4, 0xFFFFF0B0);
+			}
 			case 9 -> {
 				rounded(g, 8, 10, W - 16, 36, 16, dark);
 				lens(g, 14, 14, 28);
@@ -371,6 +412,47 @@ public class PhoneScreen extends Screen {
 		}
 		g.fill(14, H - 34, W - 14, H - 20, 0xA0000000);
 		center(g, m.name().replace("Galaxy ", ""), W / 2, H - 31, 0xFFFFFFFF);
+	}
+
+	/** Acik Fold: genis govde. */
+	private void drawWide(GuiGraphicsExtractor g) {
+		rounded(g, -50, 0, W + 100, H, 14, shade(rgb, 0.55f));
+		rounded(g, -49, 1, W + 98, H - 2, 13, shade(rgb, 1.3f));
+		rounded(g, -48, 2, W + 96, H - 4, 12, PhoneData.kase.equals("yok") ? 0xFF050506 : rgb);
+		if (!PhoneData.kase.equals("yok")) {
+			drawCase(g, PhoneData.kase, -46, 4, W + 92, H - 8, rgb);
+		}
+	}
+
+	private void drawWidgets(GuiGraphicsExtractor g) {
+		rounded(g, -40, 30, 36, 40, 6, 0xFF1A2744);
+		center(g, time(), -22, 46, 0xFFFFFFFF);
+		rounded(g, W + 4, 30, 36, 40, 6, 0xFF1A2744);
+		center(g, Integer.toString(LocalDate.now().getDayOfMonth()), W + 22, 46, 0xFFFF5555);
+		g.fill(W / 2, 8, W / 2 + 1, H - 8, 0x20FFFFFF);
+	}
+
+	/** Katli Flip: kucuk kapak ekrani. */
+	private void drawCover(GuiGraphicsExtractor g) {
+		int y = 60;
+		rounded(g, 0, y, W, 136, 16, shade(rgb, 0.55f));
+		rounded(g, 2, y + 2, W - 4, 132, 14, rgb);
+		if (!PhoneData.kase.equals("yok")) {
+			drawCase(g, PhoneData.kase, 5, y + 5, W - 10, 126, rgb);
+		}
+		rounded(g, 12, y + 10, W - 24, 92, 12, 0xFF05070C);
+		center(g, time(), W / 2, y + 20, 0xFFFFFFFF);
+		center(g, LocalDate.now().format(DateTimeFormatter.ofPattern("dd.MM.yyyy")), W / 2, y + 32, 0xFF9FB3D1);
+		List<QuakeHistory.Entry> all = QuakeHistory.all();
+		if (!all.isEmpty() && System.currentTimeMillis() - all.get(0).timeMillis() < 300_000L) {
+			QuakeHistory.Entry e = all.get(0);
+			center(g, e.seconds() < 0 ? "Sallantı var!" : "Şiddet " + EarthquakeManager.f1(e.data().magnitude()),
+					W / 2, y + 52, 0xFFFF6060);
+		}
+		center(g, "Açmak için:", W / 2, y + 72, 0xFF9FB3D1);
+		center(g, "Shift+sağ tık", W / 2, y + 84, 0xFF9FB3D1);
+		lens(g, 24, y + 106, 22);
+		lens(g, 52, y + 106, 22);
 	}
 
 	private void drawCracks(GuiGraphicsExtractor g, int top, int bottom) {
@@ -415,8 +497,13 @@ public class PhoneScreen extends Screen {
 			case CAMERA -> pageCamera(g, y);
 			case GALLERY -> pageGallery(g, y);
 			case STORE -> pageStore(g, y);
-			case MINI -> mini.draw(miniApp, g, y);
-			case CASE -> pageCase(g, y);
+			case MINI -> {
+				if (Arcade.has(miniApp)) {
+					arcade.draw(miniApp, g, y);
+				} else {
+					mini.draw(miniApp, g, y);
+				}
+			}
 			case PAINT -> pagePaint(g, y);
 			case PREVIEW -> pagePreview(g, y);
 			case SNAKE -> pageSnake(g, y);
@@ -509,8 +596,10 @@ public class PhoneScreen extends Screen {
 
 	private void pageHome(GuiGraphicsExtractor g, int y) {
 		// Duvar kagidi: fotograf ya da modele gore renk gecisi
-		if (PhoneData.kase.equals("foto")) {
+		if (PhoneData.wall.equals("foto")) {
 			PhoneData.photo.draw(g, 6, y - 2, W - 12, 176);
+		} else if (PhoneData.wall.equals("paint")) {
+			PhoneData.paint.draw(g, 6, y - 2, W - 12, 176);
 		} else {
 			int seed = model().name().hashCode();
 			for (int i = 0; i < 11; i++) {
@@ -521,7 +610,11 @@ public class PhoneScreen extends Screen {
 		}
 		// Yeni telefonda sadece magaza ve ayarlar var
 		List<String> apps = new ArrayList<>(Arrays.asList("Mağaza", "Ayarlar"));
-		apps.addAll(PhoneData.installed);
+		for (String installed : PhoneData.installed) {
+			if (AppIcons.ALL.containsKey(installed)) {
+				apps.add(installed);
+			}
+		}
 		int pages = (apps.size() + 11) / 12;
 		int p = Math.floorMod(homePage, pages);
 		for (int i = 0; i < 12 && p * 12 + i < apps.size(); i++) {
@@ -552,7 +645,6 @@ public class PhoneScreen extends Screen {
 				query = "";
 				go(Page.STORE);
 			}
-			case "Kılıf" -> go(Page.CASE);
 			case "Yılan" -> {
 				snake = new SnakeGame(18, 20);
 				go(Page.SNAKE);
@@ -570,7 +662,11 @@ public class PhoneScreen extends Screen {
 			case "Hava" -> go(Page.WEATHER);
 			default -> {
 				miniApp = app;
-				mini.reset(app);
+				if (Arcade.has(app)) {
+					arcade.reset(app);
+				} else {
+					mini.reset(app);
+				}
 				go(Page.MINI);
 			}
 		}
@@ -698,7 +794,7 @@ public class PhoneScreen extends Screen {
 		center(g, (i + 1) + " / " + list.size(), W / 2, y + 94, 0xFF9FB3D1);
 		button(g, 16, y + 108, 30, 16, "<", 0xFF2B3A55, () -> photoIndex--);
 		button(g, W - 46, y + 108, 30, 16, ">", 0xFF2B3A55, () -> photoIndex++);
-		button(g, 20, y + 132, 100, 16, "Kılıf yap", 0xFF2070E0, () -> {
+		button(g, 20, y + 132, 100, 16, "Duvar kağıdı", 0xFF2070E0, () -> {
 			Pic p = Pic.load(path, PhoneData.photo.w, PhoneData.photo.h);
 			if (p != null) {
 				dropped = p;
@@ -844,27 +940,6 @@ public class PhoneScreen extends Screen {
 		}
 	}
 
-	private void pageCase(GuiGraphicsExtractor g, int y) {
-		center(g, "KILIF", W / 2, y, 0xFFFFFFFF);
-		for (int i = 0; i < CASES.length; i++) {
-			String c = CASES[i];
-			int x = 9 + (i % 3) * 42;
-			int iy = y + 12 + (i / 3) * 40;
-			if (c.equals(PhoneData.kase)) {
-				g.fill(x, iy - 2, x + 38, iy + 30, 0xFFFFFF55);
-			}
-			drawCase(g, c, x + 9, iy, 20, 28, rgb);
-			center(g, CASE_NAMES[i].length() > 7 ? CASE_NAMES[i].substring(0, 7) : CASE_NAMES[i],
-					x + 19, iy + 31, 0xFFFFFFFF);
-			hit(x, iy, 38, 39, () -> {
-				PhoneData.kase = c;
-				PhoneData.save();
-			});
-		}
-		button(g, 10, y + 174, 56, 14, "Paint", 0xFF2070E0, () -> go(Page.PAINT));
-		center(g, "Dosya: sürükle", W - 38, y + 177, 0xFF9FB3D1);
-	}
-
 	private void pagePaint(GuiGraphicsExtractor g, int y) {
 		Pic p = PhoneData.paint;
 		p.draw(g, 10, y, p.w * 3, p.h * 3);
@@ -881,16 +956,16 @@ public class PhoneScreen extends Screen {
 		button(g, 109, y + 84, 24, 13, "Silgi", 0xFF2B3A55, () -> color = 1);
 		button(g, 109, y + 100, 24, 13, "Dol", 0xFF2B3A55, () -> Arrays.fill(p.px, PALETTE[color]));
 		button(g, 109, y + 116, 24, 13, "Sil", 0xFF602030, () -> Arrays.fill(p.px, 0xFFFFFFFF));
-		button(g, 10, y + 171, 96, 14, "Kılıf yap", 0xFF2070E0, () -> {
-			PhoneData.kase = "paint";
+		button(g, 10, y + 171, 96, 14, "Duvar kağıdı", 0xFF2070E0, () -> {
+			PhoneData.wall = "paint";
 			PhoneData.save();
-			go(Page.CASE);
+			go(Page.HOME);
 		});
 	}
 
 	private void paintAt(double lx, double ly) {
 		Pic p = PhoneData.paint;
-		int top = (model().style() == Style.HOME ? 22 : 6) + 16;
+		int top = (model().style() == Style.HOME || model().style() == Style.KEYS ? 22 : 6) + 16;
 		int cx = (int) Math.floor((lx - 10) / 3);
 		int cy = (int) Math.floor((ly - top) / 3);
 		if (cx >= 0 && cx < p.w && cy >= 0 && cy < p.h) {
@@ -904,16 +979,11 @@ public class PhoneScreen extends Screen {
 			center(g, "Resim yok.", W / 2, y + 40, 0xFF9FB3D1);
 			return;
 		}
-		// Arkasi (kilif) ve onu (duvar kagidi)
-		dropped.draw(g, 14, y + 16, 52, 116);
-		g.fill(18, y + 20, 34, y + 36, 0xFF15171C);
-		g.fill(74, y + 16, 126, y + 132, 0xFF15171C);
-		dropped.draw(g, 77, y + 19, 46, 110);
-		center(g, "arka", 40, y + 136, 0xFF9FB3D1);
-		center(g, "ön", 100, y + 136, 0xFF9FB3D1);
+		g.fill(42, y + 16, 98, y + 132, 0xFF15171C);
+		dropped.draw(g, 45, y + 19, 50, 110);
 		button(g, 14, y + 152, 52, 18, "Ekle", 0xFF209050, () -> {
 			System.arraycopy(dropped.px, 0, PhoneData.photo.px, 0, dropped.px.length);
-			PhoneData.kase = "foto";
+			PhoneData.wall = "foto";
 			PhoneData.save();
 			go(Page.HOME);
 		});
@@ -1182,6 +1252,32 @@ public class PhoneScreen extends Screen {
 	/** Kilif deseni (logo ve arma yok, sadece renkler). */
 	private void drawCase(GuiGraphicsExtractor g, String c, int x, int y, int w, int h, int fallback) {
 		switch (c) {
+			case "seffaf" -> {
+				g.fill(x, y, x + w, y + h, fallback);
+				g.fill(x, y, x + 2, y + h, 0x90FFFFFF);
+				g.fill(x + w - 2, y, x + w, y + h, 0x90FFFFFF);
+			}
+			case "deri" -> {
+				g.fill(x, y, x + w, y + h, 0xFF7A4A28);
+				for (int i = 3; i < h - 3; i += 6) {
+					g.fill(x + 1, y + i, x + 2, y + i + 3, 0xFFE0C090);
+					g.fill(x + w - 2, y + i, x + w - 1, y + i + 3, 0xFFE0C090);
+				}
+			}
+			case "karbon" -> {
+				g.fill(x, y, x + w, y + h, 0xFF1A1B1F);
+				for (int i = 0; i < h; i += 4) {
+					for (int j = (i / 4 % 2) * 4; j < w - 3; j += 8) {
+						g.fill(x + j, y + i, x + j + 4, y + Math.min(h, i + 4), 0xFF33363D);
+					}
+				}
+			}
+			case "zirhli" -> {
+				g.fill(x, y, x + w, y + h, 0xFF3A4A3A);
+				for (int[] p : new int[][] {{x, y}, {x + w - 12, y}, {x, y + h - 12}, {x + w - 12, y + h - 12}}) {
+					g.fill(p[0], p[1], p[0] + 12, p[1] + 12, 0xFF111611);
+				}
+			}
 			case "siyah" -> g.fill(x, y, x + w, y + h, 0xFF050505);
 			case "beyaz" -> g.fill(x, y, x + w, y + h, 0xFFF0F0F0);
 			case "kirmizi" -> g.fill(x, y, x + w, y + h, 0xFFC81E1E);
